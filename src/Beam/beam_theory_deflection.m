@@ -11,7 +11,7 @@
 %   Timoshenko:      w_EB + F*L/(k*G*A) + q*L^2/(2*k*G*A)
 % with q = rho*g*A, F = mTip*g, I = W*H^3/12, A = W*H and the shear
 % coefficient of a rectangle k = 10*(1+nu)/(12+11*nu) (Cowper). Used as
-% the analytic reference of level 1 (B_beam_light_beam_static.m).
+% the analytic reference of B_beam_light_beam_linear.m.
 %
 % INPUTS:
 % (1) P:            beam parameters (beam_parameters.m)
@@ -22,7 +22,7 @@
 % (1) wEB:          Euler-Bernoulli tip deflection [m] (negative = down)
 % (2) wT:           Timoshenko tip deflection [m]
 %
-% Last modified: 03/12/2026, Mathieu Dubied, ETH Zurich
+% Last modified: 04/12/2026, Mathieu Dubied, ETH Zurich
 
 function [wEB, wT] = beam_theory_deflection(P, xi, caseStruct)
 
