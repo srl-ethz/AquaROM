@@ -19,7 +19,7 @@
 % Trajectory sensitivities verified in B_beam_finite_difference.m. Results
 % are saved; figures and tables are made by B_beam_figures.m.
 %
-% Last modified: 04/12/2026, Mathieu Dubied, ETH Zurich
+% Last modified: 07/12/2026, Mathieu Dubied, ETH Zurich
 % ------------------------------------------------------------------------
 clear;
 close all;
@@ -45,7 +45,6 @@ xi0 = 0;                        % initial shape: nominal beam
 casesID = 1;
 h = 0.005;                      % time step [s]
 tWin = 1.0;                     % time window after release [s]
-dampState = 'static';
 % optimiser (optimise_shape_beam_dynamic.m)
 opt = struct('gStepSize', 0.02, 'muBound', 1000, 'xiMax', 0.3, ...
     'nRebuild', 5, 'rebuildThreshold', 0.1, 'maxIteration', 200, 'convCrit', 1e-4);
@@ -71,15 +70,15 @@ for ic = casesID
         load(fileTarget, 'wTarget', 't', 'timeTarget');
     else
         tStart = tic;
-        [wTarget, t] = fom_traj(P, xiStar, P.cases(ic), h, tWin, dampState);
+        [wTarget, t] = fom_traj(P, xiStar, P.cases(ic), h, tWin);
         timeTarget = toc(tStart);
         fprintf('Case %d: FOM target computed (%.0f s)\n', ic, timeTarget);
-        save(fileTarget, 'wTarget', 't', 'timeTarget', 'xiStar', 'ic', 'h', 'tWin', 'dampState');
+        save(fileTarget, 'wTarget', 't', 'timeTarget', 'xiStar', 'ic', 'h', 'tWin');
     end
 
     % PROM optimisation from the nominal shape ____________________________
     if runPROM
-        model = @(xi) prom_traj(P, xi, nVM, U, P.cases(ic), h, tWin, dampState);
+        model = @(xi) prom_traj(P, xi, nVM, U, P.cases(ic), h, tWin);
         id = optimise_shape_beam_dynamic(model, wTarget, xi0, opt);
         id.nBuild = id.nModel;
         id.wStart = model(xi0);             % PROM trajectories for the figure
@@ -92,10 +91,10 @@ for ic = casesID
 
     % FD of ROMs from the nominal shape ___________________________________
     if runFD
-        model = @(xi) rom_fd_traj(P, xi, nVM, P.cases(ic), h, tWin, dampState, epsFD);
+        model = @(xi) rom_fd_traj(P, xi, nVM, P.cases(ic), h, tWin, epsFD);
         idFD = optimise_shape_beam_dynamic(model, wTarget, xi0, opt);
         idFD.nBuild = idFD.nModel*(2*m + 1);
-        idFD.wEnd = rom_traj(P, idFD.xiStar, nVM, P.cases(ic), h, tWin, dampState);
+        idFD.wEnd = rom_traj(P, idFD.xiStar, nVM, P.cases(ic), h, tWin);
         fprintf('Case %d, FD: xi* found %s (hidden %s) | %d iterations, %d builds, %.0f s\n', ...
             ic, mat2str(idFD.xiStar.', 3), mat2str(xiStar.', 3), idFD.nIt, idFD.nBuild, idFD.time);
         save(fileFD, 'idFD', 'epsFD');
@@ -107,7 +106,7 @@ for ic = casesID
         scan.xi = linspace(-opt.xiMax, opt.xiMax, nScan);
         scan.J = zeros(1, nScan);
         for k = 1:nScan
-            w = rom_traj(P, scan.xi(k), nVM, P.cases(ic), h, tWin, dampState);
+            w = rom_traj(P, scan.xi(k), nVM, P.cases(ic), h, tWin);
             scan.J(k) = mean((w - wTarget).^2)/mean(wTarget.^2);
         end
         scan.time = toc(tStart);
@@ -119,52 +118,48 @@ for ic = casesID
 end
 
 %% FUNCTIONS ______________________________________________________________
-function [w, t] = fom_traj(P, xi, caseStruct, h, tWin, dampState)
-    % FOM tip trajectory of the tracked point for the shape xi, damping
-    % matrix built in the undeformed state or at the static equilibrium
+function [w, t] = fom_traj(P, xi, caseStruct, h, tWin)
+    % FOM tip trajectory of the tracked point for the shape xi
     [meshes, nodes, ~, sets] = beam_mesh(P, xi);
     A = build_FOM_beam(meshes, nodes, sets, caseStruct, P);
-    if strcmp(dampState, 'static')
-        A = build_FOM_beam(meshes, nodes, sets, caseStruct, P, static_FOM_beam(A));
-    end
     TI = solve_EoMs_FOM_beam(A, h, tWin);
     w = TI.Solution.u(3*sets.trackNode, :);
     t = TI.Solution.time;
 end
 
-function w = rom_traj(P, xi, nVM, caseStruct, h, tWin, dampState)
+function w = rom_traj(P, xi, nVM, caseStruct, h, tWin)
     % ROM (no shape parameters) built at the shape xi: tip trajectory of
     % the tracked point
     [meshes, nodes, elements, sets] = beam_mesh(P, xi);
     ROM = build_ROM_beam(meshes, nodes, elements, P, nVM, []);
-    RC = ROM_case_beam(ROM, meshes, nodes, sets, caseStruct, P, dampState);
+    RC = ROM_case_beam(ROM, meshes, nodes, sets, caseStruct, P);
     TI = solve_EoMs_ROM_beam(RC, h, tWin);
     w = ROM.V(3*sets.trackNode, :)*TI.Solution.q;
     fprintf('  ROM at xi = %s\n', mat2str(xi.', 3));
 end
 
-function [w, dW] = rom_fd_traj(P, xi, nVM, caseStruct, h, tWin, dampState, epsFD)
+function [w, dW] = rom_fd_traj(P, xi, nVM, caseStruct, h, tWin, epsFD)
     % ROM tip trajectory and its sensitivity [m x nT] by central finite
     % differences of ROMs rebuilt at xi +- epsFD*e_j (2m+1 ROM builds)
     m = numel(xi);
-    w = rom_traj(P, xi, nVM, caseStruct, h, tWin, dampState);
+    w = rom_traj(P, xi, nVM, caseStruct, h, tWin);
     dW = zeros(m, numel(w));
     for j = 1:m
         e = zeros(m, 1); e(j) = epsFD;
-        dW(j, :) = (rom_traj(P, xi + e, nVM, caseStruct, h, tWin, dampState) ...
-            - rom_traj(P, xi - e, nVM, caseStruct, h, tWin, dampState))/(2*epsFD);
+        dW(j, :) = (rom_traj(P, xi + e, nVM, caseStruct, h, tWin) ...
+            - rom_traj(P, xi - e, nVM, caseStruct, h, tWin))/(2*epsFD);
     end
 end
 
-function [w, dW] = prom_traj(P, xi, nVM, U, caseStruct, h, tWin, dampState)
+function [w, dW] = prom_traj(P, xi, nVM, U, caseStruct, h, tWin)
     % PROM built at the shape xi: tip trajectory of the tracked point and,
     % if requested, its sensitivity w.r.t. xi
     [meshes, nodes, elements, sets] = beam_mesh(P, xi);
     PROM = build_ROM_beam(meshes, nodes, elements, P, nVM, U);
-    RC = ROM_case_beam(PROM, meshes, nodes, sets, caseStruct, P, dampState);
+    RC = ROM_case_beam(PROM, meshes, nodes, sets, caseStruct, P);
     Vz = PROM.V(3*sets.trackNode, :);
     if nargout > 1
-        RC.dCdxi = damping_shape_derivative_beam(PROM, RC, P, xi, dampState);
+        RC.dCdxi = damping_shape_derivative_beam(PROM, P, xi);
         TI = solve_EoMs_and_sensitivities_beam(PROM, RC, P, h, tWin);
         nT = size(TI.Solution.q, 2);
         dW = reshape(Vz*reshape(TI.Solution.s, size(Vz, 2), []), [], nT);    % [m x nT]

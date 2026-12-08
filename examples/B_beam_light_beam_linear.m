@@ -11,12 +11,14 @@
 % Euler-Bernoulli); the FOM evaluates all final designs. The nominal beam
 % is feasible and is one of the three initial shapes. References: the same
 % problem solved with beam theory (Timoshenko, Euler-Bernoulli) and with
-% the FOM on a 7 x 7 grid of the design space. The same
-% problem in the nonlinear regime: B_beam_light_beam_nonlinear.m. PROM
+% the FOM on a 7 x 7 grid of the design space. Also solved from the
+% nominal shape with ROM finite differences (FD) and Nelder-Mead (NM) on
+% ROMs rebuilt at the evaluated shapes, as in the nonlinear problem. The
+% same problem in the nonlinear regime: B_beam_light_beam_nonlinear.m. PROM
 % sensitivities verified in B_beam_finite_difference.m. Results are
 % saved; figures and tables are made by B_beam_figures.m.
 %
-% Last modified: 04/12/2026, Mathieu Dubied, ETH Zurich
+% Last modified: 07/12/2026, Mathieu Dubied, ETH Zurich
 % ------------------------------------------------------------------------
 clear;
 close all;
@@ -28,11 +30,13 @@ dataFolder = 'Results/Data/B_beam/LightBeamLinear/';
 if ~exist(dataFolder, 'dir'), mkdir(dataFolder); end
 % parts to run (false: not computed, saved results loaded if they exist);
 % OVERWRITE: recompute the parts to run that are already saved
-RUN = struct('FOMgrid', true, 'PROM', true);
+RUN = struct('FOMgrid', true, 'PROM', true, 'FD', true, 'NM', true);
 OVERWRITE = false;
+epsFD = 0.01;                   % finite difference step (FD)
 
 P = beam_parameters();
-nVM = 4;                        % vibration modes in the PROM basis
+nVM = 4;                        % vibration modes in the reduced bases (2 or 4)
+tag = sprintf('_VM%d', nVM);    % file suffix: number of VMs
 xiMax = 0.3;                    % bounds on xi
 [~, nodes0] = beam_mesh(P);
 U = beam_shape_variations(nodes0, P);       % w.r.t. the nominal mesh
@@ -85,11 +89,12 @@ end
 % start that runs, stored with each start); each start is saved when done
 model = @(xi) prom_delta(P, xi, nVM, U, payload);
 delta0PROM = []; deltaMax = [];
-runFile = @(r) sprintf('%sB_beam_light_beam_linear_run%d.mat', dataFolder, r);
+runFile = @(r) sprintf('%sB_beam_light_beam_linear_run%d%s.mat', dataFolder, r, tag);
 runs = cell(1, size(xi0s, 2));
 for r = 1:size(xi0s, 2)
     if isfile(runFile(r)) && ~(RUN.PROM && OVERWRITE)
         S = load(runFile(r)); runs{r} = S.run;
+        if ~isfield(runs{r}, 'nBuild'), runs{r}.nBuild = runs{r}.nModel; end
         continue
     end
     if ~RUN.PROM, continue, end
@@ -101,6 +106,7 @@ for r = 1:size(xi0s, 2)
     end
     runs{r} = optimise_shape_beam_static(model, deltaMax, xi0s(:, r), opt);
     runs{r}.deltaFOM = fom_delta(P, runs{r}.xiStar, payload);   % FOM check
+    runs{r}.nBuild = runs{r}.nModel;                            % PROM builds
     runs{r}.delta0PROM = delta0PROM; runs{r}.deltaMax = deltaMax;
     run = runs{r}; save(runFile(r), 'run'); clear run
     fprintf('Start [%+.2f %+.2f]: xi* [%+.3f %+.3f], area %.3f, delta/delta0 FOM %.3f | %d iterations, %d PROM builds, %.0f s\n', ...
@@ -109,8 +115,54 @@ for r = 1:size(xi0s, 2)
 end
 k = find(~cellfun(@isempty, runs), 1);      % PROM nominal and limit (computed or loaded)
 if ~isempty(k), delta0PROM = runs{k}.delta0PROM; deltaMax = runs{k}.deltaMax; end
-save([dataFolder 'B_beam_light_beam_linear.mat'], 'runs', 'xi0s', 'xiEB', 'xiT', ...
-    'deltaFOM_T', 'gridFOM', 'delta0', 'delta0Lin', 'delta0PROM', 'deltaMax', ...
+
+%% ROM FINITE DIFFERENCES AND NELDER-MEAD _________________________________
+% from the nominal shape, ROMs (no shape parameters) rebuilt at the
+% evaluated shapes, limit from the ROM's own nominal deflection:
+%   FD: same gradient descent as the PROM, central differences of ROMs
+%       (2m+1 ROM builds per gradient)
+%   NM: derivative-free Nelder-Mead (fminsearch) on the same cost
+cost = @(xi, d, dMax) area(xi) - sum(log(xiMax - xi) + log(xiMax + xi))/opt.muBound ...
+    - log(1 - d/dMax)/opt.muDelta;
+others = struct('FD', {cell(1, size(xi0s, 2))}, 'NM', {cell(1, size(xi0s, 2))});
+delta0ROM = [];
+for meth = {'FD', 'NM'}
+    for r = 1:size(xi0s, 2)                 % same initial shapes as the PROM
+        % file of the first (nominal) start without suffix, _start<r> for the others
+        file = sprintf('%sB_beam_light_beam_linear_%s%s%s.mat', dataFolder, meth{1}, ...
+            repmat(sprintf('_start%d', r), 1, r > 1), tag);
+        if isfile(file) && ~(RUN.(meth{1}) && OVERWRITE)
+            S = load(file, 'res'); others.(meth{1}){r} = S.res;
+            continue
+        end
+        if ~RUN.(meth{1}), continue, end
+        if isempty(delta0ROM)               % ROM nominal (xi = 0): limit of FD and NM
+            delta0ROM = rom_delta(P, [0; 0], nVM, payload);
+        end
+        deltaMaxROM = deflectionFactor*delta0ROM;
+        tStart = tic;
+        switch meth{1}
+            case 'FD'
+                res = optimise_shape_beam_static(@(xi) rom_fd_delta(P, xi, nVM, payload, epsFD), ...
+                    deltaMaxROM, xi0s(:, r), opt);
+                res.nBuild = res.nModel*5;
+            case 'NM'
+                res = nelder_mead(@(xi) rom_delta(P, xi, nVM, payload), ...
+                    @(xi, d) cost(xi, d, deltaMaxROM), deltaMaxROM, xiMax*[1; 1], xi0s(:, r));
+        end
+        res.time = toc(tStart);
+        res.deltaFOM = fom_delta(P, res.xiStar, payload);               % FOM check
+        res.areaStar = area(res.xiStar);
+        res.xi0 = xi0s(:, r); res.delta0Model = delta0ROM; res.deltaMax = deltaMaxROM;
+        save(file, 'res', 'epsFD');
+        others.(meth{1}){r} = res;
+        fprintf('%s, start [%+.2f %+.2f]: xi* [%+.3f %+.3f], area %.3f, delta/delta0 FOM %.3f | %d ROM builds, %.0f s\n', ...
+            meth{1}, xi0s(:, r), res.xiStar, res.areaStar, res.deltaFOM/delta0, res.nBuild, res.time);
+    end
+end
+
+save([dataFolder 'B_beam_light_beam_linear' tag '.mat'], 'runs', 'others', 'xi0s', 'xiEB', 'xiT', ...
+    'deltaFOM_T', 'gridFOM', 'delta0', 'delta0Lin', 'delta0PROM', 'deltaMax', 'nVM', ...
     'deflectionFactor', 'payload', 'opt', 'P');
 
 %% FUNCTIONS ______________________________________________________________
@@ -130,7 +182,7 @@ function [delta, dDelta] = prom_delta(P, xi, nVM, U, caseStruct)
     % tracked point and its static sensitivity w.r.t. xi
     [meshes, nodes, elements, sets] = beam_mesh(P, xi);
     PROM = build_ROM_beam(meshes, nodes, elements, P, nVM, U);
-    RC = ROM_case_beam(PROM, meshes, nodes, sets, caseStruct, P, 'undeformed');
+    RC = ROM_case_beam(PROM, meshes, nodes, sets, caseStruct, P);
     zDOF = 3*sets.trackNode;
     delta = -PROM.V(zDOF, :)*RC.qStatic;
     dDelta = -PROM.V(zDOF, :)*static_sensitivity_ROM_beam(PROM, RC);
@@ -169,4 +221,51 @@ function r = beam_ratio(P, xi, caseStruct, model)
     [wEB, wT] = beam_theory_deflection(P, xi, caseStruct);
     [wEB0, wT0] = beam_theory_deflection(P, [0; 0], caseStruct);
     if model == 1, r = wEB/wEB0; else, r = wT/wT0; end
+end
+
+function delta = rom_delta(P, xi, nVM, caseStruct)
+    % ROM (no shape parameters) built at the shape xi: deflection of the
+    % tracked point (positive down)
+    [meshes, nodes, elements, sets] = beam_mesh(P, xi);
+    ROM = build_ROM_beam(meshes, nodes, elements, P, nVM, []);
+    RC = ROM_case_beam(ROM, meshes, nodes, sets, caseStruct, P);
+    delta = -ROM.V(3*sets.trackNode, :)*RC.qStatic;
+    fprintf('  ROM at xi = %s: delta = %.4f mm\n', mat2str(xi.', 3), delta*1e3);
+end
+
+function [delta, dDelta] = rom_fd_delta(P, xi, nVM, caseStruct, epsFD)
+    % ROM deflection and its gradient by central finite differences of
+    % ROMs rebuilt at xi +- epsFD*e_j (2m+1 ROM builds)
+    m = numel(xi);
+    delta = rom_delta(P, xi, nVM, caseStruct);
+    dDelta = zeros(1, m);
+    for j = 1:m
+        e = zeros(m, 1); e(j) = epsFD;
+        dDelta(j) = (rom_delta(P, xi + e, nVM, caseStruct) ...
+            - rom_delta(P, xi - e, nVM, caseStruct))/(2*epsFD);
+    end
+end
+
+function res = nelder_mead(model, cost, deltaMax, xiMax, xi0)
+    % derivative-free Nelder-Mead on the same cost (barriers included),
+    % in the variables 1 + xi (fminsearch starts with 5 % steps), one ROM
+    % build per evaluation; infeasible shapes get an infinite cost
+    evals = [];
+    function L = f(z)
+        xi = z - 1;
+        if any(abs(xi) >= xiMax), L = Inf; d = NaN;
+        else
+            d = model(xi);
+            if d >= deltaMax, L = Inf; else, L = cost(xi, d); end
+        end
+        evals(:, end+1) = [xi; L; d];
+    end
+    optsNM = optimset('TolX', 1e-3, 'TolFun', 1e-5, 'MaxFunEvals', 400, 'Display', 'off');
+    z = fminsearch(@f, 1 + xi0, optsNM);
+    m = numel(xi0);
+    res.xiStar = z - 1;
+    res.xiEval = evals(1:m, :); res.LEval = evals(m+1, :); res.deltaEval = evals(m+2, :);
+    res.nBuild = nnz(~isnan(res.deltaEval));
+    % best cost so far, per evaluation (for the convergence figure)
+    res.L = cummin(res.LEval);
 end

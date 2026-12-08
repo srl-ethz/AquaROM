@@ -43,12 +43,15 @@ RUN = struct('PROM', true, 'FD', true, 'NM', true, 'grid', true, 'FOMgrid', true
 OVERWRITE = false;
 
 P = beam_parameters();
-nVM = 4;                        % vibration modes in the reduced bases
+nVM = 4;                        % vibration modes in the reduced bases (2 or 4)
+tag = sprintf('_VM%d', nVM);    % file suffix: number of VMs
 load3 = P.cases(3);             % self-weight + 102 g at the tip
 deflectionFactor = 1.2;         % allowed deflection: 1.2*delta0
 xiMaxAll = [0.3; 0.3; 0.2; 0.2];            % bounds on [xi_H xi_W xi_Ht xi_Wt]
 spaces = {[1 2], [1 2 3 4]};    % active shape parameters (m = 2, m = 4)
+if nVM ~= 4, spaces = spaces(1); end        % m = 4 with 4 VMs only
 methods = {'PROM', 'FD', 'NM', 'grid', 'FOMgrid'};
+xi0s2 = [0 0; 0.25 -0.20; -0.10 0.25].';    % initial shapes for m = 2 (feasible), as B_beam_light_beam_linear.m
 epsFD = 0.01;                   % finite difference step (FD)
 nGrid = 7;                      % grid points per parameter (grid)
 % optimiser (PROM and FD, optimise_shape_beam_static.m), as in
@@ -59,7 +62,7 @@ opt = struct('gStepSize', 0.1, 'muBound', 1000, 'muDelta', 100, ...
 %% NOMINAL DEFLECTION (FOM AND ROM) _______________________________________
 % FOM: reference of the final check; ROM: limit of the FD, NM and grid
 % methods (the PROM nominal is computed per shape space below)
-nomFile = [dataFolder 'B_beam_light_beam_nonlinear_nominal.mat'];
+nomFile = [dataFolder 'B_beam_light_beam_nonlinear_nominal' tag '.mat'];
 if isfile(nomFile) && ~OVERWRITE
     load(nomFile, 'delta0', 'delta0ROM');
 else
@@ -82,19 +85,29 @@ for is = 1:numel(spaces)
     o.dArea = @(xi) volume_ratio_gradient(xi, P.shape.active);
     cost = @(xi, d, dMax) o.area(xi) - sum(log(xiMax - xi) + log(xiMax + xi))/o.muBound ...
         - log(1 - d/dMax)/o.muDelta;
-    xi0 = zeros(m, 1);              % nominal beam
+    starts = zeros(m, 1);           % initial shapes: nominal beam
+    if m == 2, starts = xi0s2; end  % + two other feasible shapes
     delta0PROM = [];                % PROM nominal of this shape space (if needed)
 
     for im = 1:numel(methods)
-        meth = methods{im};
-        if any(strcmp(meth, {'grid', 'FOMgrid'})) && m > 2, continue, end
-        file = sprintf('%sB_beam_light_beam_nonlinear_m%d_%s.mat', dataFolder, m, meth);
+    meth = methods{im};
+    if any(strcmp(meth, {'grid', 'FOMgrid'})) && m > 2, continue, end
+    nStarts = size(starts, 2);
+    if any(strcmp(meth, {'grid', 'FOMgrid'})), nStarts = 1; end
+    for r = 1:nStarts
+        xi0 = starts(:, r);
+        % file of the first (nominal) start as before, _start<r> for the others
+        file = sprintf('%sB_beam_light_beam_nonlinear_m%d_%s%s%s.mat', dataFolder, m, meth, ...
+            repmat(sprintf('_start%d', r), 1, r > 1), tag);
+        if strcmp(meth, 'FOMgrid')          % FOM grid independent of the reduced bases
+            file = sprintf('%sB_beam_light_beam_nonlinear_m%d_FOMgrid.mat', dataFolder, m);
+        end
         if ~RUN.(meth) || (isfile(file) && ~OVERWRITE), continue, end
-        fprintf('\nm = %d, %s ...\n', m, meth);
+        fprintf('\nm = %d, %s, start %s ...\n', m, meth, mat2str(xi0.', 2));
 
         % limit from the nominal deflection of the method's own model
         if strcmp(meth, 'PROM')
-            if isempty(delta0PROM), delta0PROM = prom_delta(P, xi0, nVM, U, load3); end
+            if isempty(delta0PROM), delta0PROM = prom_delta(P, zeros(m, 1), nVM, U, load3); end
             delta0Model = delta0PROM;
         elseif strcmp(meth, 'FOMgrid')
             delta0Model = delta0;
@@ -130,11 +143,13 @@ for is = 1:numel(spaces)
             res.deltaFOM = fom_delta(P, res.xiStar, load3);
         end
         res.areaStar = o.area(res.xiStar);
-        res.active = P.shape.active; res.method = meth;
+        res.active = P.shape.active; res.method = meth; res.xi0 = xi0;
         res.delta0Model = delta0Model; res.deltaMax = deltaMax;
         save(file, 'res', 'delta0', 'deltaMax', 'o', 'epsFD');
-        fprintf('m = %d, %s: xi* %s, volume %.3f, delta/delta0 FOM %.3f | %d builds, %.0f s\n', ...
-            m, meth, mat2str(res.xiStar.', 3), res.areaStar, res.deltaFOM/delta0, res.nBuild, res.time);
+        fprintf('m = %d, %s, start %s: xi* %s, volume %.3f, delta/delta0 FOM %.3f | %d builds, %.0f s\n', ...
+            m, meth, mat2str(xi0.', 2), mat2str(res.xiStar.', 3), res.areaStar, ...
+            res.deltaFOM/delta0, res.nBuild, res.time);
+    end
     end
 end
 
@@ -165,7 +180,7 @@ function delta = rom_delta(P, xi, nVM, caseStruct)
     % tracked point (positive down)
     [meshes, nodes, elements, sets] = beam_mesh(P, xi);
     ROM = build_ROM_beam(meshes, nodes, elements, P, nVM, []);
-    RC = ROM_case_beam(ROM, meshes, nodes, sets, caseStruct, P, 'undeformed');
+    RC = ROM_case_beam(ROM, meshes, nodes, sets, caseStruct, P);
     delta = -ROM.V(3*sets.trackNode, :)*RC.qStatic;
     fprintf('  ROM at xi = %s: delta = %.4f mm\n', mat2str(xi.', 3), delta*1e3);
 end
@@ -188,7 +203,7 @@ function [delta, dDelta] = prom_delta(P, xi, nVM, U, caseStruct)
     % (positive down) and its static sensitivity w.r.t. xi
     [meshes, nodes, elements, sets] = beam_mesh(P, xi);
     PROM = build_ROM_beam(meshes, nodes, elements, P, nVM, U);
-    RC = ROM_case_beam(PROM, meshes, nodes, sets, caseStruct, P, 'undeformed');
+    RC = ROM_case_beam(PROM, meshes, nodes, sets, caseStruct, P);
     zDOF = 3*sets.trackNode;
     delta = -PROM.V(zDOF, :)*RC.qStatic;
     dDelta = -PROM.V(zDOF, :)*static_sensitivity_ROM_beam(PROM, RC);

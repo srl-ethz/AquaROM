@@ -1,0 +1,64 @@
+Clamped beam, shape optimisation: numerical values (2 VMs in the reduced bases)
+
+=== 1. Lightest beam, linear regime (10 g payload) ===
+Nominal tip deflection: FOM 8.606 mm (linear FOM 8.546 mm, +0.70 %), PROM 8.555 mm (-0.60 % vs FOM)
+Deflection limit: 1.2 x nominal (PROM: 10.266 mm)
+Euler-Bernoulli optimum: xi = [-0.040 -0.300], area 0.672
+Timoshenko optimum: xi = [-0.044 -0.300], area 0.669, FOM delta/delta0 1.223 (+1.9 % vs limit)
+FOM grid (7 x 7, 49 FOM solves, 543 s): best point [+0.000 -0.300], area 0.700 | interpolated [-0.030 -0.300], area 0.679
+method | initial design | xi* | area (vs FOM grid optimum) | FOM delta/delta0 | iterations | builds | time [s]
+PROM   | [+0.00 +0.00] | [-0.022 -0.299] | 0.686 (+1.0 %) | 1.165 | 13 | 6 | 39
+PROM   | [+0.25 -0.20] | [-0.022 -0.299] | 0.686 (+1.0 %) | 1.165 | 13 | 6 | 39
+PROM   | [-0.10 +0.25] | [-0.022 -0.299] | 0.686 (+1.0 %) | 1.165 | 18 | 8 | 52
+PROM   | range over the initial designs: 6-8 builds, 39-52 s
+ROM FD | [+0.00 +0.00] | [-0.022 -0.299] | 0.686 (+1.0 %) | 1.165 | 13 | 30 | 121
+ROM FD | [+0.25 -0.20] | [-0.022 -0.299] | 0.686 (+1.0 %) | 1.165 | 13 | 30 | 101
+ROM FD | [-0.10 +0.25] | [-0.022 -0.299] | 0.686 (+1.0 %) | 1.165 | 18 | 40 | 147
+ROM FD | range over the initial designs: 30-40 builds, 101-147 s
+ROM NM | [+0.00 +0.00] | [-0.023 -0.299] | 0.685 (+0.9 %) | 1.166 | 60 evals | 45 | 172
+ROM NM | [+0.25 -0.20] | [-0.022 -0.299] | 0.686 (+1.0 %) | 1.165 | 79 evals | 64 | 226
+ROM NM | [-0.10 +0.25] | [-0.023 -0.299] | 0.685 (+1.0 %) | 1.166 | 60 evals | 47 | 158
+ROM NM | range over the initial designs: 45-64 builds, 158-226 s
+ROM FD / PROM, same initial design: builds x5.0-5.0, time x2.6-3.1 (mean x2.9)
+ROM NM / PROM, same initial design: builds x5.9-10.7, time x3.1-5.9 (mean x4.4)
+
+=== 2. Lightest beam, nonlinear regime (102 g at tip, m = 2) ===
+Nominal tip deflection: FOM 26.411 mm, ROM 25.540 mm (-3.30 % vs FOM)
+PROM nominal deflection 25.654 mm (-2.87 % vs FOM), limit 30.785 mm
+FOM grid (7 x 7, 49 FOM solves, 752 s): best point [+0.100 -0.300], area 0.770 | interpolated [+0.050 -0.300], area 0.735
+method | initial design | xi* | area (vs FOM grid optimum) | FOM delta/delta0 | iterations | builds | time [s]
+PROM   | [+0.00 +0.00] | [+0.051 -0.299] | 0.737 (+0.3 %) | 1.172 | 14 | 6 | 41
+PROM   | [+0.25 -0.20] | [+0.051 -0.299] | 0.737 (+0.3 %) | 1.172 | 12 | 5 | 35
+PROM   | [-0.10 +0.25] | [+0.051 -0.299] | 0.737 (+0.3 %) | 1.172 | 20 | 8 | 56
+PROM   | range over the initial designs: 5-8 builds, 35-56 s
+ROM FD | [+0.00 +0.00] | [+0.049 -0.299] | 0.736 (+0.1 %) | 1.178 | 12 | 25 | 90
+ROM FD | [+0.25 -0.20] | [+0.049 -0.299] | 0.736 (+0.1 %) | 1.178 | 12 | 25 | 89
+ROM FD | [-0.10 +0.25] | [+0.049 -0.299] | 0.736 (+0.1 %) | 1.178 | 19 | 40 | 142
+ROM FD | range over the initial designs: 25-40 builds, 89-142 s
+ROM NM | [+0.00 +0.00] | [+0.049 -0.299] | 0.736 (+0.1 %) | 1.178 | 61 evals | 49 | 174
+ROM NM | [+0.25 -0.20] | [+0.049 -0.298] | 0.736 (+0.1 %) | 1.179 | 57 evals | 44 | 160
+ROM NM | [-0.10 +0.25] | [+0.049 -0.299] | 0.736 (+0.1 %) | 1.178 | 60 evals | 47 | 168
+ROM NM | range over the initial designs: 44-49 builds, 160-174 s
+ROM FD / PROM, same initial design: builds x4.2-5.0, time x2.2-2.6 (mean x2.4)
+ROM NM / PROM, same initial design: builds x5.9-8.8, time x3.0-4.6 (mean x3.9)
+
+=== 3. Static sensitivity dw/dxi of the tip, PROM vs FOM central differences (eps = 0.01) ===
+linear (10 g payload, m = 2): w PROM 8.555 / FOM 8.606 mm (-0.6 %)
+   dw/dxi_H : PROM   17.494 / FOM   17.523 mm (-0.2 %)
+   dw/dxi_W : PROM    2.292 / FOM    2.340 mm (-2.0 %)
+   gradient: PROM [17.49 2.292] mm, FOM [17.52 2.34] mm, relative error |PROM - FOM|/|FOM| = 0.3 %, angle 0.1 deg
+nonlinear (102 g at tip, m = 2): w PROM 25.654 / FOM 26.411 mm (-2.9 %)
+   dw/dxi_H : PROM   62.938 / FOM   64.123 mm (-1.8 %)
+   dw/dxi_W : PROM   19.104 / FOM   20.483 mm (-6.7 %)
+   gradient: PROM [62.94 19.1] mm, FOM [64.12 20.48] mm, relative error |PROM - FOM|/|FOM| = 2.7 %, angle 0.8 deg
+nonlinear (102 g at tip, m = 4): w PROM 25.698 / FOM 26.411 mm (-2.7 %)
+   dw/dxi_H : PROM   62.599 / FOM   64.123 mm (-2.4 %)
+   dw/dxi_W : PROM   19.404 / FOM   20.483 mm (-5.3 %)
+   dw/dxi_Ht: PROM  -38.279 / FOM  -44.779 mm (-14.5 %)
+   dw/dxi_Wt: PROM  -13.964 / FOM  -14.686 mm (-4.9 %)
+   gradient: PROM [62.6 19.4 -38.28 -13.96] mm, FOM [64.12 20.48 -44.78 -14.69] mm, relative error |PROM - FOM|/|FOM| = 8.3 %, angle 3.3 deg
+
+=== 4. Shape identification from the tip motion ===
+Case 1 | PROM | xi 0.15 (hidden 0.15) | 25 iterations, 6 builds, 132 s
+Case 1 | FD   | xi 0.149 (hidden 0.15) | 25 iterations, 18 builds, 130 s
+Case 1 | scan | minimum at +0.150 | 13 builds, 93 s
