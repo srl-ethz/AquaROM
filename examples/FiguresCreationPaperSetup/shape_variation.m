@@ -7,7 +7,7 @@
 clear; 
 close all; 
 clc
-if(~isdeployed)
+if ~isdeployed && usejava('desktop')
   cd(fileparts(matlab.desktop.editor.getActiveFilename));
 end
 set(groot,'defaulttextinterpreter','latex');
@@ -136,7 +136,7 @@ widthAll = widthAll + extraHorSpace;
 heightAll = heightAll + extraVertSpace;
 
 
-exportgraphics(f1,'Figures/10_shape_variations.pdf','Resolution',1200)
+exportgraphics(f1,'Figures/shape_variations.pdf','Resolution',1200)
 
 
 % set(gcf, 'color', 'none');    
