@@ -15,7 +15,7 @@
 clear;
 close all;
 clc
-if(~isdeployed)
+if ~isdeployed && usejava('desktop')
   cd(fileparts(matlab.desktop.editor.getActiveFilename));
 end
 dataFolder = 'Results/Data/A_beam/Robustness/';

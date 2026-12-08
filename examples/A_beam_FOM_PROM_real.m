@@ -10,23 +10,21 @@
 % their Young's modulus (COMSOL, static deflection of case 3) is
 % cross-checked by re-identifying it with the FOM.
 % The constant Rayleigh damping matrix C = alpha*M + beta*Kshear is built
-% either in the undeformed configuration or at the static equilibrium of
-% each case (of each model). All results are saved; the figures and tables
-% are made by A_beam_figures.m.
+% in the undeformed configuration. All results are saved; the figures and
+% tables are made by A_beam_figures.m.
 %
-% Last modified: 03/12/2026, Mathieu Dubied, ETH Zurich
+% Last modified: 07/12/2026, Mathieu Dubied, ETH Zurich
 % ------------------------------------------------------------------------
 clear;
 close all;
 clc
-if(~isdeployed)
+if ~isdeployed && usejava('desktop')
   cd(fileparts(matlab.desktop.editor.getActiveFilename));
 end
 
 % models to (re)compute; false: load the saved results (E: ~1 min, FOM:
-% ~40 min per damping state, ROM and PROM: a few minutes)
-RUN = struct('E', false, 'FOM', false, 'ROM', true, 'PROM_m2', true, 'PROM_m4', true);
-dampingStates = {'undeformed', 'static'};    % state at which C is built
+% ~40 min, ROM and PROM: a few minutes)
+RUN = struct('E', false, 'FOM', false, 'ROM', false, 'PROM_m2', false, 'PROM_m4', false);
 nVM = 4;                        % vibration modes in the (P)ROM basis
 dataFolder = 'Results/Data/A_beam/SimToReal/';
 if ~exist(dataFolder, 'dir'), mkdir(dataFolder); end
@@ -36,7 +34,6 @@ models = {'FOM', 'ROM', 'PROM_m2', 'PROM_m4'};
 mShape = [NaN 0 2 4];           % number of shape parameters of each (P)ROM
 nModels = numel(models);
 nCases = numel(P.cases);
-nDamp = numel(dampingStates);
 h = 0.005;                      % time step [s]
 tSim = P.tEnd;                  % simulated time after release [s]
 nCycles = 5;                    % cycles used for f and the damping ratio
@@ -73,25 +70,23 @@ fprintf('E: FOM %.0f Pa, published (COMSOL) %.0f Pa (%+.1f%%)\n', E_FOM, P.mat.E
     100*(E_FOM/P.mat.E - 1));
 
 %% 3. FOM, ROM AND PROM ___________________________________________________
-% res.(model){id, ic}: tip response of the tracked point (wStatic, t, w),
-% timeBuild (model construction, incl. offline (P)ROM), timeSolve (time
-% integration). One file per model and damping state. zeta and f are
-% computed below, also for the loaded results.
+% res.(model){ic}: tip response of the tracked point (wStatic, t, w),
+% timeBuild (model construction, incl. offline (P)ROM), timeStatic
+% (static solution), timeSolve (time integration from the undeformed
+% state). One file per model. zeta and f are computed below, also for the
+% loaded results.
 [meshes, nodes, elements, sets] = beam_mesh(P);
 zDOF = 3*sets.trackNode;
 res = struct();
 for im = 1:nModels
     model = models{im};
     if ~RUN.(model)
-        for id = 1:nDamp
-            S = load([dataFolder 'A_beam_' model '_C_' dampingStates{id} '.mat']);
-            fn = fieldnames(S);
-            res.(model)(id, :) = S.(fn{1});
-        end
+        S = load([dataFolder 'A_beam_' model '.mat'], 'data');
+        res.(model) = S.data;
         continue
     end
 
-    % offline (P)ROM, common to all cases and damping states
+    % offline (P)ROM, common to all cases
     if mShape(im) >= 0
         Pk = P; Pk.shape.active = 1:mShape(im);
         U = [];
@@ -99,50 +94,46 @@ for im = 1:nModels
         ROM = build_ROM_beam(meshes, nodes, elements, Pk, nVM, U);
     end
 
-    for id = 1:nDamp
-        for ic = 1:nCases
-            r = struct();
-            if strcmp(model, 'FOM')
-                tStart = tic;
-                A = build_FOM_beam(meshes, nodes, sets, P.cases(ic), P);
-                u = static_FOM_beam(A);
-                if strcmp(dampingStates{id}, 'static')
-                    A = build_FOM_beam(meshes, nodes, sets, P.cases(ic), P, u);
-                end
-                r.timeBuild = toc(tStart);
-                r.wStatic = u(zDOF);
-                tStart = tic;
-                TI = solve_EoMs_FOM_beam(A, h, tSim);
-                r.timeSolve = toc(tStart);
-                r.w = TI.Solution.u(zDOF, :);
-            else
-                RC = ROM_case_beam(ROM, meshes, nodes, sets, P.cases(ic), P, dampingStates{id});
-                r.timeBuild = ROM.time + RC.time;
-                r.wStatic = ROM.V(zDOF, :)*RC.qStatic;
-                tStart = tic;
-                TI = solve_EoMs_ROM_beam(RC, h, tSim);
-                r.timeSolve = toc(tStart);
-                r.w = ROM.V(zDOF, :)*TI.Solution.q;
-                r.nDOFs = size(ROM.V, 2);
-            end
-            r.t = TI.Solution.time;
-            res.(model){id, ic} = r;
+    for ic = 1:nCases
+        r = struct();
+        if strcmp(model, 'FOM')
+            tStart = tic;
+            A = build_FOM_beam(meshes, nodes, sets, P.cases(ic), P);
+            r.timeBuild = toc(tStart);
+            tStart = tic;
+            u = static_FOM_beam(A);
+            r.timeStatic = toc(tStart);
+            r.wStatic = u(zDOF);
+            tStart = tic;
+            TI = solve_EoMs_FOM_beam(A, h, tSim);
+            r.timeSolve = toc(tStart);
+            r.w = TI.Solution.u(zDOF, :);
+        else
+            RC = ROM_case_beam(ROM, meshes, nodes, sets, P.cases(ic), P);
+            r.timeBuild = ROM.time + RC.time;
+            r.timeStatic = RC.timeStatic;
+            r.wStatic = ROM.V(zDOF, :)*RC.qStatic;
+            tStart = tic;
+            TI = solve_EoMs_ROM_beam(RC, h, tSim);
+            r.timeSolve = toc(tStart);
+            r.w = ROM.V(zDOF, :)*TI.Solution.q;
+            r.nDOFs = size(ROM.V, 2);
         end
-        data = res.(model)(id, :);
-        save([dataFolder 'A_beam_' model '_C_' dampingStates{id} '.mat'], 'data');
+        r.t = TI.Solution.time;
+        res.(model){ic} = r;
     end
+    data = res.(model);
+    save([dataFolder 'A_beam_' model '.mat'], 'data');
 end
 
 % f and zeta of every response (computed or loaded), same extraction as
 % for the measurements
 for im = 1:nModels
-    for id = 1:nDamp
-        for ic = 1:nCases
-            r = res.(models{im}){id, ic};
-            [r.zeta, r.f] = beam_damping_ratio(r.t, r.w, nCycles);
-            res.(models{im}){id, ic} = r;
-        end
+    for ic = 1:nCases
+        r = res.(models{im}){ic};
+        [r.zeta, r.f] = beam_damping_ratio(r.t, r.w, nCycles);
+        res.(models{im}){ic} = r;
     end
 end
 save([dataFolder 'A_beam_FOM_PROM_real.mat'], 'meas', 'res', 'models', ...
-    'mShape', 'dampingStates', 'P', 'nVM', 'nCycles', 'E_FOM');
+    'mShape', 'P', 'nVM', 'nCycles', 'E_FOM');

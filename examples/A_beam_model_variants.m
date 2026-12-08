@@ -3,7 +3,7 @@
 %
 % Description: Accuracy and computation time of the FOM, ROM and PROM of
 % the clamped soft beam in other configurations than the nominal one of
-% A_beam_FOM_PROM_real.m (damping matrix built at the static equilibrium):
+% A_beam_FOM_PROM_real.m:
 %   1. reduced basis: number of vibration modes, with / without modal
 %      derivatives (mesh 20x4x5, the three cases, vs the FOM results of
 %      A_beam_FOM_PROM_real.m)
@@ -18,22 +18,22 @@
 %      missing in the loaded cases? Not a method: it uses FOM solutions.
 % Each run is saved in its own file and skipped if the file exists, so
 % meshes or longer simulations can be added later (e.g. overnight).
-% Run A_beam_FOM_PROM_real.m first: its FOM results (C static) are the
+% Run A_beam_FOM_PROM_real.m first: its FOM results are the
 % reference of sections 1 and 4. Tables and figures: A_beam_figures.m.
 %
-% Last modified: 03/12/2026, Mathieu Dubied, ETH Zurich
+% Last modified: 07/12/2026, Mathieu Dubied, ETH Zurich
 % ------------------------------------------------------------------------
 clear;
 close all;
 clc
-if(~isdeployed)
+if ~isdeployed && usejava('desktop')
   cd(fileparts(matlab.desktop.editor.getActiveFilename));
 end
 
 RUN_BASIS = true;               % section 1 (~30 min)
-RUN_MESH  = true;               % section 2 (hours, FOM on the fine meshes)
-RUN_SHAPE = true;               % section 3 (~5 min)
-RUN_ENRICH = true;              % section 4 (~5 min)
+RUN_MESH  = false;              % section 2 (hours, FOM on the fine meshes)
+RUN_SHAPE = false;              % section 3 (~5 min)
+RUN_ENRICH = false;              % section 4 (~5 min)
 OVERWRITE = false;              % recompute runs that are already saved
 dataFolder = 'Results/Data/A_beam/ModelVariants/';
 if ~exist(dataFolder, 'dir'), mkdir(dataFolder); end
@@ -41,11 +41,10 @@ if ~exist(dataFolder, 'dir'), mkdir(dataFolder); end
 P = beam_parameters();
 models = {'FOM', 'ROM', 'PROM'};
 h = 0.005;                      % time step [s]
-dampState = 'static';
 nrmse = @(w, wRef) 100*sqrt(mean((w - wRef).^2))/max(abs(wRef));
 err = @(x, ref) 100*(x/ref - 1);
 nCycles = 5;                    % cycles used for f (as A_beam_FOM_PROM_real.m)
-S = load('Results/Data/A_beam/SimToReal/A_beam_FOM_C_static.mat');   % FOM, 20x4x5, from A_beam_FOM_PROM_real.m
+S = load('Results/Data/A_beam/SimToReal/A_beam_FOM.mat');   % FOM, 20x4x5, from A_beam_FOM_PROM_real.m
 FOM = S.data;
 for ic = 1:numel(FOM)
     [~, FOM{ic}.f] = beam_damping_ratio(FOM{ic}.t, FOM{ic}.w, nCycles);
@@ -69,8 +68,9 @@ if RUN_BASIS
                 ROM = build_ROM_beam(meshes, nodes, elements, P, nVMs(iv), Uk, useMDs(imd));
                 out = struct('nDOFs', size(ROM.V, 2));
                 for ic = 1:numel(P.cases)
-                    RC = ROM_case_beam(ROM, meshes, nodes, sets, P.cases(ic), P, dampState);
+                    RC = ROM_case_beam(ROM, meshes, nodes, sets, P.cases(ic), P);
                     out.timeBuild(ic) = ROM.time + RC.time;
+                    out.timeStatic(ic) = RC.timeStatic;
                     tStart = tic;
                     TI = solve_EoMs_ROM_beam(RC, h, P.tEnd);
                     out.timeSolve(ic) = toc(tStart);
@@ -79,6 +79,12 @@ if RUN_BASIS
                     out.errStatic(ic) = err(ROM.V(zDOF, :)*RC.qStatic, FOM{ic}.wStatic);
                     out.errF(ic) = err(f, FOM{ic}.f);
                     out.nrmse(ic) = nrmse(w, FOM{ic}.w);
+                    % response of the tracked point, for the comparison
+                    % with the measurements (A_beam_table.m)
+                    out.wStatic(ic) = ROM.V(zDOF, :)*RC.qStatic;
+                    out.f(ic) = f;
+                    out.t{ic} = TI.Solution.time;
+                    out.w{ic} = w;
                 end
                 S = struct('run', out); save(file, '-struct', 'S');   % stored as 'run'
             end
@@ -110,7 +116,6 @@ if RUN_MESH
                     tStart = tic;
                     A = build_FOM_beam(meshes, nodes, sets, Pk.cases(ic), Pk);
                     u = static_FOM_beam(A);
-                    A = build_FOM_beam(meshes, nodes, sets, Pk.cases(ic), Pk, u);
                     out.timeBuild = toc(tStart);
                     out.wStatic = u(zDOF);
                     tStart = tic;
@@ -122,7 +127,7 @@ if RUN_MESH
                         if im == 2, Uk = []; else, Uk = beam_shape_variations(nodes, Pk); end
                         ROM = build_ROM_beam(meshes, nodes, elements, Pk, nVM, Uk);
                     end
-                    RC = ROM_case_beam(ROM, meshes, nodes, sets, Pk.cases(ic), Pk, dampState);
+                    RC = ROM_case_beam(ROM, meshes, nodes, sets, Pk.cases(ic), Pk);
                     out.timeBuild = ROM.time + RC.time;
                     out.wStatic = ROM.V(zDOF, :)*RC.qStatic;
                     tStart = tic;
@@ -158,7 +163,7 @@ if RUN_SHAPE
         ROM = build_ROM_beam(meshes, nodes, elements, Pk, nVM, U);
         out = struct('m', mList(k), 'nDOFs', size(ROM.V, 2));
         for ic = 1:numel(P.cases)
-            RC = ROM_case_beam(ROM, meshes, nodes, sets, P.cases(ic), Pk, dampState);
+            RC = ROM_case_beam(ROM, meshes, nodes, sets, P.cases(ic), Pk);
             out.timeBuild(ic) = ROM.time + RC.time;
             tStart = tic;
             TI = solve_EoMs_ROM_beam(RC, h, P.tEnd);
@@ -168,7 +173,7 @@ if RUN_SHAPE
             out.nrmse(ic) = nrmse(w, FOM{ic}.w);
             if mList(k) > 0
                 tStart = tic;
-                RC.dCdxi = damping_shape_derivative_beam(ROM, RC, Pk, zeros(mList(k), 1), dampState);
+                RC.dCdxi = damping_shape_derivative_beam(ROM, Pk, zeros(mList(k), 1));
                 solve_EoMs_and_sensitivities_beam(ROM, RC, Pk, h, P.tEnd);
                 out.timeSolveSens(ic) = toc(tStart);
             end
@@ -210,7 +215,7 @@ if RUN_ENRICH && (~enrichDone || OVERWRITE)
         ROM = build_ROM_beam(meshes, nodes, elements, P, 4, [], true, extras{ie});
         out = struct('nDOFs', size(ROM.V, 2));
         for ic = 1:numel(P.cases)
-            RC = ROM_case_beam(ROM, meshes, nodes, sets, P.cases(ic), P, dampState);
+            RC = ROM_case_beam(ROM, meshes, nodes, sets, P.cases(ic), P);
             TI = solve_EoMs_ROM_beam(RC, h, P.tEnd);
             w = ROM.V(zDOF, :)*TI.Solution.q;
             [~, f] = beam_damping_ratio(TI.Solution.time, w, nCycles);
