@@ -11,7 +11,14 @@
 %      (B_beam_shape_identification_dynamic.m)
 %   5. lightest beam in the nonlinear regime, four methods
 %      (B_beam_light_beam_nonlinear.m)
-% Each section is skipped if its results are missing.
+%   6. paper figure: lightest beam in both regimes, design map with the
+%      PROM paths from all initial shapes and the final designs of all
+%      methods, and design area versus model builds
+%   7. paper figure: lightest beam, linear regime, design map with the PROM
+%      paths from the three initial designs, and area over the iterations
+% Sections 2, 5 and 6 use the results with nVM vibration modes in the
+% reduced bases (file suffix _VM<nVM>). Each section is skipped if its
+% results are missing.
 %
 % Last modified: 04/12/2026, Mathieu Dubied, ETH Zurich
 % ------------------------------------------------------------------------
@@ -27,10 +34,12 @@ set(groot,'defaultLegendInterpreter','latex');
 
 figFolder  = 'Results/Figures/B_beam/';
 dataFolder = 'Results/Data/B_beam/';
+nVM = 2;                        % vibration modes of the reduced bases (2 or 4)
+tag = sprintf('_VM%d', nVM);
 if ~exist(figFolder, 'dir'), mkdir(figFolder); end
 
 %% 1. STATIC SENSITIVITIES VS FINITE DIFFERENCES __________________________
-file = [dataFolder 'FiniteDifference/B_beam_FD_static.mat'];
+file = [dataFolder 'FiniteDifference/B_beam_FD_static' tag '.mat'];
 if isfile(file)
     load(file, 'static', 'epsFD');
     xiShort = {'H', 'W', 'Ht', 'Wt'};
@@ -53,15 +62,15 @@ if isfile(file)
         set(gca, 'XTick', 1:numel(static(ip).active), ...
             'XTickLabel', strcat('$\xi_{', xiShort(static(ip).active), '}$'))
         ylabel('$\partial w / \partial \xi$ [mm]')
-        title(sprintf('%s regime: %s', static(ip).name, static(ip).label))
+        title(sprintf('%s: %s, $m = %d$', static(ip).name, static(ip).label, numel(static(ip).active)))
     end
     lgd = legend({'FOM, central differences', 'PROM, sensitivity'}, 'Orientation', 'horizontal');
     lgd.Layout.Tile = 'south';
-    exportgraphics(f1, [figFolder 'B_beam_FD_static.pdf'], 'ContentType', 'vector');
+    exportgraphics(f1, [figFolder 'B_beam_FD_static' tag '.pdf'], 'ContentType', 'vector');
 end
 
 %% 2. LIGHTEST BEAM THAT IS STIFF ENOUGH, LINEAR REGIME ___________________
-file = [dataFolder 'LightBeamLinear/B_beam_light_beam_linear.mat'];
+file = [dataFolder 'LightBeamLinear/B_beam_light_beam_linear' tag '.mat'];
 if isfile(file)
     load(file, 'runs', 'xi0s', 'xiEB', 'xiT', 'deltaFOM_T', 'gridFOM', 'delta0', 'delta0PROM', ...
         'deflectionFactor', 'payload', 'opt', 'P');
@@ -147,7 +156,7 @@ if isfile(file)
     yline(xiT(1), 'k-', 'HandleVisibility', 'off'); yline(xiT(2), 'k--', 'HandleVisibility', 'off');
     xlabel('iteration'); ylabel('$\xi$')
     legend('Location', 'southoutside', 'FontSize', 7)
-    exportgraphics(f2, [figFolder 'B_beam_light_beam_linear.pdf'], 'ContentType', 'vector');
+    exportgraphics(f2, [figFolder 'B_beam_light_beam_linear' tag '.pdf'], 'ContentType', 'vector');
 end
 
 %% 3. TRAJECTORY SENSITIVITY VS FINITE DIFFERENCES ________________________
@@ -261,8 +270,8 @@ end
 
 %% 5. LIGHTEST BEAM, NONLINEAR REGIME, FOUR METHODS + FOM GRID ____________
 dataFolder3 = [dataFolder 'LightBeamNonlinear/'];
-if isfile([dataFolder3 'B_beam_light_beam_nonlinear_nominal.mat'])
-    load([dataFolder3 'B_beam_light_beam_nonlinear_nominal.mat'], 'delta0', 'deflectionFactor');
+if isfile([dataFolder3 'B_beam_light_beam_nonlinear_nominal' tag '.mat'])
+    load([dataFolder3 'B_beam_light_beam_nonlinear_nominal' tag '.mat'], 'delta0', 'deflectionFactor');
     methods = {'PROM', 'FD', 'NM', 'grid', 'FOMgrid'};
     methodNames = {'PROM, gradient', 'ROM, finite differences', 'ROM, Nelder-Mead', 'ROM, grid', ...
         'FOM, grid (reference)'};
@@ -272,7 +281,8 @@ if isfile([dataFolder3 'B_beam_light_beam_nonlinear_nominal.mat'])
     R = cell(4, numel(methods));            % R{m, method}
     for m = [2 4]
         for im = 1:numel(methods)
-            file = sprintf('%sB_beam_light_beam_nonlinear_m%d_%s.mat', dataFolder3, m, methods{im});
+            file = sprintf('%sB_beam_light_beam_nonlinear_m%d_%s%s.mat', dataFolder3, m, methods{im}, ...
+                repmat(tag, 1, ~strcmp(methods{im}, 'FOMgrid')));
             if isfile(file), S = load(file, 'res'); R{m, im} = S.res; end
         end
     end
@@ -377,7 +387,230 @@ if isfile([dataFolder3 'B_beam_light_beam_nonlinear_nominal.mat'])
     end
     lgdH(end+1) = plot(NaN, NaN, 'k:', 'LineWidth', 1.0, 'DisplayName', 'FOM optimum (grid, interpolated)');
     legend(lgdH, 'Location', 'southoutside', 'FontSize', 7)
-    exportgraphics(f5, [figFolder 'B_beam_light_beam_nonlinear.pdf'], 'ContentType', 'vector');
+    exportgraphics(f5, [figFolder 'B_beam_light_beam_nonlinear' tag '.pdf'], 'ContentType', 'vector');
+end
+
+%% 6. PAPER FIGURE: LIGHTEST BEAM, BOTH REGIMES ___________________________
+% (a) design map: area contours, FOM deflection limits (FOM grids,
+% interpolated), PROM paths from all initial shapes, final designs of the
+% PROM, ROM finite differences (FD) and Nelder-Mead (NM), FOM grid optima
+% and Timoshenko optimum (linear regime), dots: PROM rebuilds; (b) area versus model builds
+% from the nominal shape (PROM, FD: area at each iteration; NM: best
+% feasible evaluation so far), FOM grid optimum dotted. Colour: regime,
+% line style and marker: method. Table of all runs printed.
+fileL = [dataFolder 'LightBeamLinear/B_beam_light_beam_linear' tag '.mat'];
+folderN = [dataFolder 'LightBeamNonlinear/'];
+fileN = @(meth, r) sprintf('%sB_beam_light_beam_nonlinear_m2_%s%s%s.mat', folderN, meth, ...
+    repmat(sprintf('_start%d', r), 1, r > 1), tag);
+if isfile(fileL) && isfile(fileN('PROM', 1))
+    L = load(fileL, 'runs', 'others', 'xi0s', 'xiT', 'gridFOM', 'delta0', 'opt');
+    nS = size(L.xi0s, 2);
+    reg = cell(1, 2);                       % linear, nonlinear
+    reg{1} = struct('PROM', {L.runs}, 'FD', {L.others.FD}, 'NM', {L.others.NM}, ...
+        'grid', L.gridFOM, 'delta0', L.delta0);
+    N = load([folderN 'B_beam_light_beam_nonlinear_nominal' tag '.mat'], 'delta0');
+    G = load([folderN 'B_beam_light_beam_nonlinear_m2_FOMgrid.mat'], 'res');
+    reg{2} = struct('PROM', {cell(1, nS)}, 'FD', {cell(1, nS)}, 'NM', {cell(1, nS)}, ...
+        'grid', G.res, 'delta0', N.delta0);
+    meths = {'PROM', 'FD', 'NM'};
+    for im = 1:3
+        for r = 1:nS
+            if isfile(fileN(meths{im}, r))
+                S = load(fileN(meths{im}, r), 'res'); reg{2}.(meths{im}){r} = S.res;
+            end
+        end
+    end
+    for k = 1:2                             % PROM: final area and builds as the other methods
+        for r = 1:nS
+            if isempty(reg{k}.PROM{r}), continue, end
+            reg{k}.PROM{r}.areaStar = prod(1 + reg{k}.PROM{r}.xiStar);
+            reg{k}.PROM{r}.nBuild = reg{k}.PROM{r}.nModel;
+        end
+    end
+    regNames = {'10 g (linear)', '102 g (nonlinear)'};
+    methNames = {'PROM', 'ROM FD', 'ROM NM'};
+
+    % table
+    fprintf('\nLightest beam, %d VMs: regime | method | start | xi* | area | delta/delta0 FOM | builds | time [s]\n', nVM);
+    for k = 1:2
+        fprintf('%s: FOM grid optimum (interpolated) %s, area %.3f\n', regNames{k}, ...
+            mat2str(reg{k}.grid.xiInterp.', 3), reg{k}.grid.areaInterp);
+        for im = 1:3
+            for r = 1:nS
+                o = reg{k}.(meths{im}){r};
+                if isempty(o), continue, end
+                fprintf('%s | %-6s | %s | [%+.3f %+.3f] | %.3f | %.3f | %3d | %4.0f\n', regNames{k}, ...
+                    methNames{im}, mat2str(L.xi0s(:, r).', 2), o.xiStar, o.areaStar, ...
+                    o.deltaFOM/reg{k}.delta0, o.nBuild, o.time);
+            end
+        end
+    end
+
+    % figure
+    cReg = {[0 0.4470 0.7410], [0.8500 0.3250 0.0980]};
+    styles = {'-', '--', ':'}; marks = {'o', 's', '^'};
+    xiMax = L.opt.xiMax;
+    f6 = figure('Units','centimeters','Position',[2 2 8.8 7.2]);
+    tl = tiledlayout(1, 2, 'TileSpacing', 'compact', 'Padding', 'compact');
+    nexttile; hold on; box on
+    [XH, XW] = ndgrid(linspace(-xiMax, xiMax, 61));
+    [Cc, hc] = contour(XH, XW, (1 + XH).*(1 + XW), 0.6:0.2:1.6, 'LineColor', [0.75 0.75 0.75]);
+    clabel(Cc, hc, 'FontSize', 6, 'Color', [0.5 0.5 0.5], 'LabelSpacing', 200);
+    for k = 1:2
+        g = reg{k}.grid;
+        D = interpn(g.grid1, g.grid2, g.delta, XH, XW, 'spline');
+        contour(XH, XW, D, g.deltaMax*[1 1], '--', 'LineColor', cReg{k}, 'LineWidth', 1.0);
+        for r = 1:nS
+            o = reg{k}.PROM{r};
+            if isempty(o), continue, end
+            plot(o.xi(1, :), o.xi(2, :), '-', 'Color', cReg{k}, 'LineWidth', 1.0);
+            plot(o.xi(1, o.rebuildIdx + 1), o.xi(2, o.rebuildIdx + 1), '.', 'Color', cReg{k}, 'MarkerSize', 8);
+        end
+    end
+    plot(L.xi0s(1, :), L.xi0s(2, :), 'ko', 'MarkerFaceColor', 'w', 'MarkerSize', 4);
+    for k = 1:2
+        for im = 3:-1:1
+            for r = 1:nS
+                o = reg{k}.(meths{im}){r};
+                if isempty(o), continue, end
+                plot(o.xiStar(1), o.xiStar(2), marks{im}, 'Color', cReg{k}, 'MarkerSize', 5, ...
+                    'MarkerFaceColor', cReg{k}*(im == 1) + [1 1 1]*(im > 1));
+            end
+        end
+        plot(reg{k}.grid.xiInterp(1), reg{k}.grid.xiInterp(2), 'd', 'Color', 'k', ...
+            'MarkerFaceColor', cReg{k}, 'MarkerSize', 5);
+    end
+    plot(L.xiT(1), L.xiT(2), 'kp', 'MarkerSize', 7);
+    axis equal; xlim(xiMax*[-1 1] + [-0.02 0.02]); ylim(xiMax*[-1 1] + [-0.02 0.02]);
+    xlabel('$\xi_H$'); ylabel('$\xi_W$'); title('(a)')
+
+    nexttile; hold on; box on; grid on
+    for k = 1:2
+        for im = 1:3
+            o = reg{k}.(meths{im}){1};
+            if isempty(o), continue, end
+            switch meths{im}
+                case {'PROM', 'FD'}
+                    nb = arrayfun(@(j) nnz(o.rebuildIdx <= j), 0:numel(o.area) - 1);
+                    if strcmp(meths{im}, 'FD'), nb = nb*5; end
+                    a = o.area;
+                case 'NM'
+                    a = arrayfun(@(j) prod(1 + o.xiEval(:, j)), 1:size(o.xiEval, 2));
+                    a(~isfinite(o.LEval)) = Inf;
+                    a = cummin(a); a(isinf(a)) = NaN;
+                    nb = cumsum(~isnan(o.deltaEval));
+            end
+            stairs(nb, a, styles{im}, 'Color', cReg{k}, 'LineWidth', 1.0);
+            plot(o.nBuild, o.areaStar, marks{im}, 'Color', cReg{k}, 'MarkerSize', 5, ...
+                'MarkerFaceColor', cReg{k}*(im == 1) + [1 1 1]*(im > 1));
+        end
+        yline(reg{k}.grid.areaInterp, ':', 'Color', cReg{k}, 'LineWidth', 1.0);
+    end
+    set(gca, 'XScale', 'log', 'XMinorGrid', 'off'); xlim([1 100]); ylim([0.65 1.05])
+    xlabel('model builds'); ylabel('area $WH/(W_0H_0)$'); title('(b)')
+
+    h = [plot(NaN, NaN, '-', 'Color', cReg{1}, 'LineWidth', 1.2), ...
+         plot(NaN, NaN, '-', 'Color', cReg{2}, 'LineWidth', 1.2), ...
+         plot(NaN, NaN, 'k--', 'LineWidth', 1.0), ...
+         plot(NaN, NaN, 'k-o', 'MarkerFaceColor', 'k', 'MarkerSize', 4), ...
+         plot(NaN, NaN, 'k--s', 'MarkerFaceColor', 'w', 'MarkerSize', 4), ...
+         plot(NaN, NaN, 'k:^', 'MarkerFaceColor', 'w', 'MarkerSize', 4), ...
+         plot(NaN, NaN, 'kd', 'MarkerFaceColor', [0.5 0.5 0.5], 'MarkerSize', 4), ...
+         plot(NaN, NaN, 'kp', 'MarkerSize', 6), ...
+         plot(NaN, NaN, 'ko', 'MarkerFaceColor', 'w', 'MarkerSize', 4)];
+    lg = legend(h, [regNames, {'FOM limit $\delta = 1.2\,\delta_0$'}, methNames, ...
+        {'FOM grid', 'Timoshenko', 'initial shapes'}], ...
+        'NumColumns', 3, 'FontSize', 7);
+    lg.ItemTokenSize = [18 8];
+    lg.Layout.Tile = 'south';
+    exportgraphics(f6, [figFolder 'B_beam_light_beam' tag '.pdf'], 'ContentType', 'vector');
+end
+
+%% 7. PAPER FIGURE: LIGHTEST BEAM, LINEAR REGIME __________________________
+% (a) design map: area contours, FOM deflection limit (FOM grid,
+% interpolated, labelled along the line), PROM paths from the three initial
+% designs (dots: PROM rebuilds), FOM grid and Timoshenko optima; (b) area
+% over the iterations, FOM grid optimum dotted. Colour and line style:
+% initial design. Both panels have the same height, one legend below
+% (contour value written on the legend line of the area).
+file = [dataFolder 'LightBeamLinear/B_beam_light_beam_linear' tag '.mat'];
+if isfile(file)
+    L = load(file, 'runs', 'xi0s', 'gridFOM', 'opt', 'xiT');
+    nS = size(L.xi0s, 2);
+    xiMax = L.opt.xiMax;
+    co = get(groot, 'defaultAxesColorOrder');
+    styles = {'-', '--', '-.'};
+    ticks = [-0.3 -0.15 0 0.15 0.3];
+    wFig = 8.8; hAx = 3.6; yAx = 2.2;           % figure width, axes height and bottom [cm]
+    f7 = figure('Units', 'centimeters', 'Position', [2 2 wFig yAx + hAx + 0.3]);
+
+    % (a) design map
+    ax1 = axes('Units', 'centimeters', 'Position', [1.2 yAx hAx hAx]); hold on; box on
+    [XH, XW] = ndgrid(linspace(-xiMax, xiMax, 61));
+    [Cc, hc] = contour(XH, XW, (1 + XH).*(1 + XW), 0.6:0.2:1.6, 'LineColor', [0.75 0.75 0.75]);
+    clabel(Cc, hc, [0.6 0.8 1.2 1.4], 'FontSize', 6, 'Color', [0.5 0.5 0.5], 'LabelSpacing', 200);
+    g = L.gridFOM;
+    D = interpn(g.grid1, g.grid2, g.delta, XH, XW, 'spline');
+    h = gobjects(1, nS + 3);
+    Cd = contour(XH, XW, D, g.deltaMax*[1 1], 'k-', 'LineWidth', 1.2);
+    % limit written along the contour, left of it, at xi_W = yLab
+    pts = Cd(:, 2:Cd(2, 1) + 1); yLab = 0.08;
+    xL = interp1(pts(2, :), pts(1, :), yLab + [-0.05 0 0.05]);
+    ang = atan2d(-0.1, xL(1) - xL(3));      % read from top to bottom
+    text(xL(2) - 0.02, yLab, '$\delta = 1.2\,\delta_0$', 'Rotation', ang, 'FontSize', 7, ...
+        'HorizontalAlignment', 'center', 'VerticalAlignment', 'top');
+    for r = 1:nS
+        o = L.runs{r};
+        h(r) = plot(o.xi(1, :), o.xi(2, :), styles{r}, 'Color', co(r, :), 'LineWidth', 1.2);
+        plot(o.xi(1, o.rebuildIdx + 1), o.xi(2, o.rebuildIdx + 1), '.', 'Color', co(r, :), 'MarkerSize', 9);
+        plot(L.xi0s(1, r), L.xi0s(2, r), 'o', 'Color', co(r, :), 'MarkerFaceColor', 'w', 'MarkerSize', 4);
+        text(L.xi0s(1, r) + 0.03, L.xi0s(2, r), sprintf('start %d', r), 'Color', co(r, :), ...
+            'FontSize', 7, 'VerticalAlignment', 'middle');
+    end
+    h(nS + 1) = plot(g.xiInterp(1), g.xiInterp(2), 'kd', 'MarkerFaceColor', 'w', 'MarkerSize', 5);
+    h(nS + 2) = plot(L.xiT(1), L.xiT(2), 'kx', 'MarkerSize', 6, 'LineWidth', 1.0);
+    h(nS + 3) = plot(NaN, NaN, '-', 'Color', [0.75 0.75 0.75]);
+    xlim(xiMax*[-1 1] + [-0.02 0.02]); ylim(xiMax*[-1 1] + [-0.02 0.02]);   % square axes: equal scales
+    set(ax1, 'XTick', ticks, 'YTick', ticks)
+    xlabel('$\xi_\mathrm{H}$'); ylabel('$\xi_\mathrm{W}$')
+
+    % (b) area over the iterations
+    ax2 = axes('Units', 'centimeters', 'Position', [1.2 + hAx + 1.3, yAx, wFig - hAx - 2.7, hAx]);
+    hold on; box on; grid on
+    for r = 1:nS
+        o = L.runs{r}; it = 0:numel(o.area) - 1;
+        plot(it, o.area, styles{r}, 'Color', co(r, :), 'LineWidth', 1.2);
+        plot(it(o.rebuildIdx + 1), o.area(o.rebuildIdx + 1), '.', 'Color', co(r, :), 'MarkerSize', 9);
+        plot(0, o.area(1), 'o', 'Color', co(r, :), 'MarkerFaceColor', 'w', 'MarkerSize', 4);
+    end
+    yline(g.areaInterp, 'k:', 'LineWidth', 1.0);
+    xlabel('iteration'); ylabel('area $WH/(W_0H_0)$')
+
+    labels = [arrayfun(@(r) sprintf('PROM, start %d', r), 1:nS, 'UniformOutput', false), ...
+        {'FOM optimum (grid)', 'Timoshenko optimum', 'area $WH/(W_0H_0)$'}];
+    lg = legend(h, labels, 'NumColumns', 2, 'FontSize', 7, 'Units', 'centimeters');
+    lg.ItemTokenSize = [24 8];
+    lg.Position(1:2) = [(wFig - lg.Position(3))/2, 0.3];
+    % contour value on the middle of the legend line of the area (last item:
+    % column 2, row 3); column widths from the label widths, cTok: distance
+    % from the left of a column to the middle of its line [cm]
+    hFig = f7.Position(4);
+    axO = axes('Units', 'centimeters', 'Position', [0 0 wFig hFig], 'Visible', 'off', ...
+        'XLim', [0 wFig], 'YLim', [0 hFig]);
+    wLab = zeros(1, numel(labels));
+    for j = 1:numel(labels)
+        tt = text(axO, 0, 0, labels{j}, 'FontSize', 7, 'Units', 'centimeters');
+        wLab(j) = tt.Extent(3); delete(tt);
+    end
+    p = lg.Position;
+    w1 = max(wLab(1:nS)); w2 = max(wLab(nS+1:end));
+    a = (p(3) - w1 - w2)/2;                     % column width without its label
+    cTok = 0.53;
+    xTok = p(1) + a + w1 + cTok;
+    text(axO, xTok, p(2) + p(4)/6, '0.8', 'FontSize', 6, 'Interpreter', 'latex', ...
+        'Color', [0.5 0.5 0.5], 'BackgroundColor', 'w', 'Margin', 0.5, ...
+        'HorizontalAlignment', 'center', 'VerticalAlignment', 'middle');
+    exportgraphics(f7, [figFolder 'B_beam_light_beam_linear_paper' tag '.pdf'], 'ContentType', 'vector');
 end
 
 %% FUNCTIONS ______________________________________________________________
