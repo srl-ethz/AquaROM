@@ -7,7 +7,7 @@
 clear; 
 close all; 
 clc
-if(~isdeployed)
+if ~isdeployed && usejava('desktop')
   cd(fileparts(matlab.desktop.editor.getActiveFilename));
 end
 set(groot,'defaulttextinterpreter','latex');
@@ -94,5 +94,5 @@ annotation('textbox',[0.725,0.12,0.1,0.1], 'String','Vector field', ...
 
 
 
-exportgraphics(f1,'Figures/04_shape_variation_procedure.pdf','Resolution',1200)
+exportgraphics(f1,'Figures/shape_variation_procedure.pdf','Resolution',1200)
 % exportgraphics(f1,'shape_variation_procedure.jpg','Resolution',600)

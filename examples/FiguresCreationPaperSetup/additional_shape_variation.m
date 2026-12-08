@@ -7,7 +7,7 @@
 clear; 
 close all; 
 clc
-if(~isdeployed)
+if ~isdeployed && usejava('desktop')
   cd(fileparts(matlab.desktop.editor.getActiveFilename));
 end
 set(groot,'defaulttextinterpreter','latex');

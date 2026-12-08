@@ -6,7 +6,7 @@
 clear; 
 close all; 
 clc
-if(~isdeployed)
+if ~isdeployed && usejava('desktop')
   cd(fileparts(matlab.desktop.editor.getActiveFilename));
 end
 
@@ -140,4 +140,4 @@ PlotFieldonDeformedMesh_ext(nodes, elementPlot, v, 'factor', 1, 'lineWidth', lin
 
 
 % Save figure
-exportgraphics(f_abstract,'Figures/01_visual_abstract.pdf','Resolution',1200)
+exportgraphics(f_abstract,'Figures/visual_abstract.pdf','Resolution',1200)
