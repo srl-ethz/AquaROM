@@ -3,7 +3,7 @@
 %
 % Description: Verification of the PROM shape sensitivities of the clamped
 % soft beam against central finite differences of the FOM, before using
-% them in the beam shape optimisations, as B_appendix_finite_difference.m
+% them in the beam shape optimisations, as B_fish_appendix_finite_difference.m
 % for the fish. Each section checks the gradient of one optimisation, for
 % its load case and shape parameters (beam_shape_variations.m), at the
 % nominal shape:
