@@ -28,7 +28,7 @@ filename = 'InputFiles/3d_rectangle_8086el';
 [y_thinFish,~,z_tail,z_head] = shape_variations_3D(nodes,Lx,Ly,Lz);
 U = [z_tail, z_head, y_thinFish];
 
-load(fullfile('..', 'Results', 'Data', 'B_shape_optimization', ...
+load(fullfile('..', 'Results', 'Data', 'B_fish', ...
     'SO1_8086_el_kActu_30000.000.mat'), 'out1');
 xiStar = out1.xiStar;
 nodesSV = nodes + reshape(U*xiStar, 3, []).';
