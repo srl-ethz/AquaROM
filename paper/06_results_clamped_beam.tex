@@ -1,6 +1,6 @@
 \section{Case Study 1: Clamped Soft Beam}\label{sec:results_clamped_beam}
 
-The first case study considers the clamped soft beam built in \cite{dubied2022sim} and shown in FIGURE XY. This simple structure allows us to benchmark our simulation models against real-world data and evaluate optimization results using well-understood analytical solutions.
+The first case study considers the clamped soft beam built in \cite{dubied2022sim} and shown in \Cref{fig:beam_setup}. This simple structure allows us to benchmark our simulation models against real-world data and evaluate optimization results using well-understood analytical solutions.
 
 Our simulations are performed using the open-source FEM package ``YetAnotherFEcode'' for Matlab \citep{YetAnotherFEcode}, which we extended with the material presented above. The numerical case studies are run on a laptop equipped with an AMD Ryzen 7 PRO 6850U CPU with 32 GB of RAM, and the code is available online (\url{https://anonymous.4open.science/r/shape-optimization-prom/}).
 
@@ -9,12 +9,71 @@ Our simulations are performed using the open-source FEM package ``YetAnotherFEco
 %%% ____________________________________________________________________________
 \subsection{Simulation Setup and Model Comparisons}\label{sec:res_sim_setup_beam}
 
+The clamped soft beam is made of silicone, measures $10\times3\times3$~\si{cm}, and is equipped with motion-capture markers (\Cref{fig:beam_setup}A). We use the material parameters (St.~Venant--Kirchhoff model, Rayleigh damping, Young's modulus) identified in~\cite{dubied2022sim}, and discretize the beam with $20\times4\times5$ quadratic hexahedra (6540 DOFs, \Cref{fig:beam_setup}B). The beam is released from its horizontal position and oscillates under its own weight (case 1) or with a weight hanging at its tip (52~\si{g} in case 2 and 102~\si{g} in case 3). The ROM contains the first VMs that deform the beam in the vertical and longitudinal directions (bending and axial modes). We vary the number of VMs we include ($m=2$ or $m=4$), with and without their MDs. The PROM contains the PSs of $m_\xi=2$ shape variations, increasing the width ($\xi_\text{W}$) and the height ($\xi_\text{H}$) of the beam (see \Cref{fig:beam_setup}B).
+%
+\begin{figure}[tbp]
+    \centering
+    \small
+    \begin{tikzpicture}
+        \node[anchor=south west, inner sep=0] (photo) {\includegraphics[width=0.47\linewidth]{img/A_beam/beam_photo_2.jpg}};
+        \node[anchor=south, text=white, inner sep=2pt] at (photo.south) {(A)};
+    \end{tikzpicture}\hfill
+    \begin{tikzpicture}
+        \node[anchor=south west, inner sep=0] (mesh) {\includegraphics[width=0.47\linewidth]{img/A_beam/A_beam_mesh.pdf}};
+        \node[anchor=south, inner sep=2pt] at (mesh.south) {(B)};
+    \end{tikzpicture}
+    \caption{Clamped soft beam. (A) Experimental setup~\cite{dubied2022sim}. (B) FE mesh with the hanging mass (orange) and the tracked point (yellow). $\xi_\text{W}$ and $\xi_\text{H}$ show the two shape variations.}
+    \label{fig:beam_setup}
+\end{figure}
 
+\Cref{tab:beam_models} compares the models' simulations with the real-world measurements. The FOM model captures the beam's response well, with a maximum static error of $-3.3$\% for case 2 and a maximum root-mean-square error of the tip trajectory of 9.7\% for case 3. The discrepancies most likely reflect the small differences between the simulation and the experimental settings (clamped side, air drag of the hanging weight not modeled). Focusing on the (P)ROMs in \Cref{tab:beam_models}, two main observations should be made: (1) the MDs are essential for accurate simulation because they capture part of the material nonlinear response, and (2) having more than 2 VMs does not improve the results significantly in this simple scenario. The (P)ROMs with MDs achieve an accuracy similar to that of the FOM. In terms of computational time, the (P)ROMs take longer to build (particularly the larger PROM, $n=22$) but are much faster than the FOM at producing a simulation solution.
 
+\begin{table}[tbp]
+    \centering
+    \caption{Clamped beam: accuracy with respect to the measurements and computational cost of the models for load cases 1/2/3. Static error: tip deflection relative to the measured one. NRMSE: root-mean-square error of the tip trajectory normalised by the maximum measured deflection, $\sqrt{\frac{1}{N}\sum_{k=1}^{N}(w_k-w_k^\mathrm{meas})^2}\,/\max_k|w_k^\mathrm{meas}|$. Time: model building/static solution/dynamic simulation.}
+    \label{tab:beam_models}
+    % \scriptsize
+    \setlength{\tabcolsep}{2.0pt}
+    \begin{tabular}{lccrccc}
+        \toprule
+        Model & VMs & MDs & $n$ & Static err. [\%] & NRMSE [\%] & Time [\si{s}] \\
+        \midrule
+        FOM & -- & -- & 6540 & $+1.7$\,/\,$-3.3$\,/\,$+1.5$ & 8.3\,/\,7.1\,/\,9.7 & 1.2\,/\,11\,/\,540 \\
+        ROM & 2 & \ding{55} & 2 & $-77$\,/\,$-88$\,/\,$-91$ & 47\,/\,60\,/\,59 & 2.0\,/\,0.004\,/\,0.2 \\
+        ROM & 4 & \ding{55} & 4 & $-76$\,/\,$-87$\,/\,$-90$ & 47\,/\,59\,/\,59 & 1.8\,/\,0.004\,/\,0.1 \\
+        ROM & 2 & \ding{51} & 5 & $+1.5$\,/\,$-4.9$\,/\,$-1.9$ & 8.2\,/\,5.2\,/\,7.3 & 4.0\,/\,0.004\,/\,0.2 \\
+        PROM & 2 & \ding{51} & 9 & $+1.5$\,/\,$-4.8$\,/\,$-1.4$ & 8.3\,/\,5.3\,/\,7.4 & 6.2\,/\,0.003\,/\,0.2 \\
+        ROM & 4 & \ding{51} & 14 & $+1.7$\,/\,$-4.3$\,/\,$-0.5$ & 8.3\,/\,5.6\,/\,7.7 & 6.9\,/\,0.004\,/\,0.2 \\
+        PROM & 4 & \ding{51} & 22 & $+1.7$\,/\,$-4.2$\,/\,$-0.2$ & 8.3\,/\,5.7\,/\,7.9 & 34\,/\,0.006\,/\,0.2 \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+ 
 %%%
 %%%
 %%% ____________________________________________________________________________
 \subsection{Shape Optimization}\label{sec:shape_optimization_beam}
 
+Using the clamped beam, we first optimize the parameters~$\xi_\text{W}$ and $\xi_\text{H}$ to have the lightest possible beam that satisfies a maximum static tip deflection~$\delta(\xi_\text{W},\xi_\text{H})$ of 1.2 times that of the nominal beam, while the width and height vary by at most $\pm30\%$ from their nominal values:
+\begin{equation}\label{eq:beam_optimization}
+\begin{aligned}
+    \min_{\xi_\text{H},\,\xi_\text{W}} \quad & \frac{WH}{W_0H_0} = (1+\xi_\text{H})(1+\xi_\text{W}) \\
+    \text{s.t.} \quad & \delta(\xi_\text{H},\xi_\text{W}) \leq 1.2\,\delta(0,0), \\
+    & |\xi_\text{H}| \leq 0.3, \quad |\xi_\text{W}| \leq 0.3,
+\end{aligned}
+\end{equation}
+where $W_0$ and $H_0$ are the nominal width and height. The shape variations described by $\xi_\text{H}$ and $\xi_\text{W}$ are directly interpretable as the relative increase or decrease of the height and width of the beam. The deflection constraint and the bounds enter the cost as logarithmic barrier functions (\Cref{sec:05_optimization_pipeline}, Eq.~\eqref{eq:cost_function}), so that the static tip deflection computed with the PROM and its sensitivity enter the cost and its gradient.
 
 
+\begin{figure}[tb]
+    \centering
+    \includegraphics[width=\linewidth]{img/B_beam/B_beam_light_beam_linear_paper_VM2.pdf}
+    \caption{Lightest clamped beam with a 10~\si{g} tip load. Left: design space with the area contours, the deflection limit $\delta=1.2\delta_0$ (based on FOM grid), and the paths of the PROM optimization from the three initial designs (dots: PROM rebuilds). Right: area over the iterations. The dotted line is the FOM grid search optimum.}
+    \label{fig:beam_light_linear}
+\end{figure}
+
+
+This optimization task serves as a sanity check, as we have an approximate solution of the optimum from Timoshenko-Ehrenfest beam theory. For case 1 (tip load of 10~\si{g}) the PROM optimization pipeline (\Cref{fig:optimization_pipeline}) converges to the same design for 3 different initial designs, $(\xi_\text{H},\xi_\text{W})=(-0.022,-0.299)$, which lies close to the analytical solution $(-0.044,-0.300)$ and to the FOM solution obtained via grid search $(-0.030,-0.300)$ (\Cref{fig:beam_light_linear}). Alternative methods such as a ROM-based finite-difference gradient search and a Nelder-Mead implementation find a similar optimum ($(-0.022,-0.299)$ and $(-0.023,-0.299)$, respectively), but are significantly slower (101--147~\si{s} and 158--226~\si{s}, respectively, against 39--52~\si{s} for the PROM). The gradient obtained through the PROM sensitivities is well-behaved for this scenario and shows an error of only 0.3\% with respect to the gradient computed with FOM finite differences ($\partial\delta/\partial(\xi_\text{H},\xi_\text{W}) = (17.49, 2.29)$~\si{mm} vs.\ $(17.52, 2.34)$~\si{mm}). Using a tip load of 102~\si{g} (not shown here for space reasons), a similar pattern can be observed: the PROM pipeline finds the same optimum as the alternative methods (FOM grid search, ROM-based finite differences, and Nelder-Mead), but is 2.2--2.6 times faster than the ROM-based finite differences, the second fastest method. 
+
+Although a single ROM is built faster than the corresponding PROM (\Cref{tab:beam_models}), computing a gradient with central finite differences requires $2m_\xi+1=5$ model builds per evaluation point, against a single PROM build. With $m$ VMs and $m_\xi$ shape parameters, the ROB contains $m+m(m+1)/2+m\cdot m_\xi$ vectors (VMs, MDs, and PSs, plus possibly rigid-body modes), i.e., it grows quadratically with~$m$ and linearly with~$m_\xi$. The construction costs of the reduced tensors therefore grows rapidly with the number of VMs: doubling the number of VMs increases the PROM building time from 6.2~\si{s} to 34~\si{s}, while the simulation time remains negligible. Richer dynamics captured by larger ROB therefore increase the building cost, which is however not limiting for the case studies of this paper, where a few VMs suffice to achieve accurate results.

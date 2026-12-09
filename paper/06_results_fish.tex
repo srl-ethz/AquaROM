@@ -17,9 +17,9 @@ In this section, we report the simulation setup used for our case studies  and a
 
 Each of our numerical experiments starts with the nominal structure depicted in \Cref{fig:A_muscles_placement_VM}. It consists of a rectangular block equipped with two muscles. The elements of these muscles contract and extend according to the actuation forces described in \Cref{sec:actuation_force}. The head is rigid, following existing robotic designs~\citep[e.g.][]{katzschmann2018exploration,gravert_low-voltage_2024}. 
 
-The simulations are performed using a Saint Venant-Kirchhoff constitutive model and linear tetrahedra FEs, the numbers of which vary across the numerical experiments. The Saint Venant-Kirchoff model is computationally easy to compute but can lead to poor behavior for large strains. In the nominal case, the maximum principal strain is less than 5\% and localized in a few FEs in the outer layer of the structure, which justifies its use in our case studies. In particular, the tail's tip reach large deformations (in the order of 50\% of the body's width), but the maximum strain remains small. We discuss extensions to other constitutive models (e.g., co-rotated or Neo-Hookean) and larger strains as future work in~\Cref{sec:07_conclusion_future_work}.
+The simulations are performed using a Saint Venant-Kirchhoff constitutive model and linear tetrahedra FEs, the numbers of which vary across the numerical experiments. The Saint Venant-Kirchoff model is computationally easy to compute but can lead to poor behavior for large strains. In the nominal case, the maximum principal strain is less than 5\% and localized in a few FEs in the outer layer of the structure, which justifies its use in our case studies. In particular, the tail's tip reach large displacement (in the order of 50\% of the body's width), but the maximum strain remains small. We discuss extensions to other constitutive models (e.g., co-rotated or Neo-Hookean) and larger strains as future work in~\Cref{sec:07_conclusion_future_work}.
 
-In the simulation and optimization case studies, we focus on forward swimming behaviors: the first part of the fish, composed of the rigid head, is constrained in the vertical and lateral directions so that it can only move in the forward or backward direction. The imposed motion constraints reflect the typical locomotion patterns observed in real fishes during steady forward swimming~\citep{shelton2014undulatory}. Focusing on forward swimming allows us to provide an intuitive illustration of the PROM-based optimization pipeline developed in \Cref{sec:05_optimization_pipeline}. While the underlying force reduction and optimization framework readily extend to more complex swimming tasks, analyzing such scenarios lies outside the scope of this paper, as they typically require more advanced control strategies~\citep[e.g.,][]{SoftCon,liu2022fishgym}.
+In the simulation and optimization case studies, we focus on forward swimming behaviors: the first part of the fish, composed of the rigid head, is constrained in the vertical and lateral directions so that it can only move in the forward or backward direction. The imposed motion constraints reflect the typical locomotion patterns observed in real fishes during steady forward swimming~\citep{shelton2014undulatory}. Focusing on forward swimming allows us to provide an intuitive illustration of the PROM-based optimization pipeline developed in \Cref{sec:05_optimization_pipeline}. Unconstrained 3D swimming would require, among others, additional modes (rigid-body, vertical bending, torsion), their MDs, and additional actuation patterns. Together with the more advanced control strategies that such cases require~\citep[e.g.,][]{SoftCon,liu2022fishgym}, these extensions lies outside the scope of this paper. 
 
 \begin{figure}[tbp]
     \centering
@@ -30,7 +30,7 @@ In the simulation and optimization case studies, we focus on forward swimming be
 
 \subsubsection{ROB Selection}\label{sec:res_ROB_selection}
 
-The ROB used for our PROM consists of a rigid body mode along the forward direction ($x$-direction in \Cref{fig:A_muscles_placement_VM}), the first VM of the structure (right image of \Cref{fig:A_muscles_placement_VM}), its corresponding MDs, and the PSs associated with the shape parameters used in each different simulation. The selection of the shape variations, while not the focus of this first results section, is the same as the selection used in the shape optimization experiences described in \Cref{sec:shape_optimization} and \Cref{fig:all_shape_variations}. In particular, the shape variations used in the optimization cases SO1, SO2, and SO3, use 3, 5 and 8 shape variations represented in \Cref{fig:all_shape_variations}. We also consider cases without any shape parameter, denoted as ROM (in comparison to PROM). 
+The ROB used for our PROM consists of a rigid body mode along the forward direction ($x$-direction in \Cref{fig:A_muscles_placement_VM}), the first VM of the structure (right image of \Cref{fig:A_muscles_placement_VM}), its corresponding MDs, and the PSs associated with the shape parameters used in each different simulation. The rigid body mode captures the forward swimming, the VM the tail oscillation, its MD the nonlinearities stemming from large displacement, and the PSs the change of this bending mode with the shape, resulting in a ROB of dimension~$3+m_\xi$ (6, 8, and 11 for SO1--SO3). The selection of the shape variations, while not the focus of this first results section, is the same as the selection used in the shape optimization experiences described in \Cref{sec:shape_optimization} and \Cref{fig:all_shape_variations}. In particular, the shape variations used in the optimization cases SO1, SO2, and SO3, use 3, 5 and 8 shape variations represented in \Cref{fig:all_shape_variations}. We also consider cases without any shape parameter, denoted as ROM (in comparison to PROM). In the optimization tasks (Sections~\ref{sec:shape_optimization}-\ref{sec:multi_obj_co_opti}), the components of the ROB (VMs, MDs, PSs) and the reduced tensors are recomputed following \Cref{sec:05_optimization_pipeline}.
 
 We show that the ROM constructed with the selected ROB is accurate by comparing it to alternative ROB selections (Appendix~\ref{sec:appendix_rob_analysis}).
 
@@ -46,36 +46,37 @@ To compare the FOM, ROM, and PROM formulations, we simulate these models for fiv
 
 \begin{figure}[tbp]
     \centering
-    \includegraphics[width=\linewidth]{img/A_FOM_PROM/A_Displacement_Comparison_8086el_kActu_85000.000_rectangle.pdf}
-    \caption{Comparison of the solutions obtained by simulating the FOM, ROM, and PROM for multiple share variation parameters (3,5, and 8 parameters), for a mesh discretized in 8086 FEs and an actuation amplitude of $k=8.5\cdot 10^4$. The upper panel shows the swimming distance achieved by the fish (head position along the $x$-direction), and the lower panel shows the oscillation of the tail ($y$-position) across time. The error between the FOM and (P)ROMs after 2~\si{s} (rectangle in the upper panel) is reported in \Cref{fig:A_FOM_ROM_comparison}.}
+    \begin{tikzpicture}
+    \node[anchor=south west, inner sep=0] (img) at (0,0) {\includegraphics[width=\linewidth]{img/A_FOM_PROM/A_Displacement_Comparison_8086el_kActu_42500.000.pdf}};
+    \begin{scope}[x={(img.south east)}, y={(img.north west)}]
+        \draw[black, line width=1.2pt] (0.860,0.885) rectangle (0.901,0.965);
+    \end{scope}
+    \end{tikzpicture}
+    \caption{Comparison of the solutions obtained by simulating the FOM, ROM, and PROM for multiple shape variation parameters (3, 5, and 8 parameters), for a mesh discretized in 8086 FEs and an actuation amplitude of $k=4.25\cdot 10^4$. The upper panel shows the swimming distance achieved by the fish (head position along the $x$-direction), and the lower panel shows the oscillation of the tail ($y$-position) across time. The error between the FOM and (P)ROMs after 2~\si{s} (rectangle in the upper panel) is reported in \Cref{fig:A_FOM_ROM_comparison}.}
     \label{fig:A_accuracy}
 \end{figure}
 
-To compare the models more globally, we repeat the analysis of \Cref{fig:A_accuracy} for multiple combinations of mesh discretization and oscillation amplitudes. The results are shown in \Cref{fig:A_FOM_ROM_comparison}. As an example, the relative error reported for the case presented in \Cref{fig:A_accuracy} is highlighted by a rectangle in both figures. The relative error remains small for most combinations (between -10\% and +15\%), and in particular for an amplitude of around 2\si{cm}, where we operate the system in \Cref{sec:shape_optimization}. While the relative error grows for small oscillation amplitudes, the absolute error decreases (\Cref{fig:FOM_PROM_abs_error_profile}). 
+To compare the models more globally, we repeat the analysis of \Cref{fig:A_accuracy} for multiple combinations of mesh discretization and oscillation amplitudes. The results are shown in \Cref{fig:A_FOM_ROM_comparison}. As an example, the relative error reported for the case presented in \Cref{fig:A_accuracy} is highlighted by a rectangle in both figures. The relative error remains small for most combinations (between -10\% and +15\%), and in particular for an amplitude of around 2\si{cm}, where we operate the system in \Cref{sec:shape_optimization}. 
+%
+Since the FOM and the PROM share the same hydrodynamic model, these comparisons assess the model order reduction, and not the hydrodynamic model itself. The performance improvements reported in \Cref{sec:shape_optimization} are therefore improvements predicted within Lighthill's model.
 % The accuracy of the (P)ROMs is strenghten by the fact that other choices of muscle placements also lead to a meaningful error profile (\Cref{fig:FOM_PROM_alternative_error_profile}), and the solver operates in a regime of convergence under the chosen time step (\Cref{sec:appendix_simulation_convergence}).
 %
 \begin{figure}[tbp]
     \centering
-    \includegraphics[width=\linewidth]{img/A_FOM_PROM/09_A_results_rel_error_forward.pdf}
+    \includegraphics[width=\linewidth]{img/A_FOM_PROM/A_results_rel_error_forward.pdf}
     \caption{Relative error in the swimming distance after $t=2$\si{s} between the FOM and the ROM for multiple discretizations and oscillation's amplitudes of the nominal shape (see \Cref{fig:A_muscles_placement_VM}). The crosses indicate simulations results, and the heat map is obtained using a linear interpolation between these results. Simulations of the FOM performed in the white area in the top right corner (i.e., for large number of FEs and large oscillations) did not converge. The rectangle corresponds to the relative error measured in \Cref{fig:A_accuracy}.}
     \label{fig:A_FOM_ROM_comparison}
 \end{figure}
 %
-\begin{figure}[htb]
-    \centering
-    \includegraphics[width=\linewidth]{img/A_FOM_PROM/09_A_results_abs_error_forward.pdf}
-    \caption{Absolute error in the swimming distance after $t=2$\si{s} between the FOM and the ROM for multiple discretizations and oscillation's amplitudes of the nominal shape (see \Cref{fig:A_muscles_placement_VM}). The crosses indicate simulations results, and the heat map is obtained using a linear interpolation between these results. Simulations of the FOM performed in the white area in the top right corner (i.e., for large number of FEs and large oscillations) did not converge. The rectangle corresponds to the relative error measured in \Cref{fig:A_accuracy}.}
-    \label{fig:FOM_PROM_abs_error_profile}
-\end{figure}
 
-While simulation results of (P)ROMs are similar to those obtained with the FOM, they require significantly less computation efforts. Panel (A) of \Cref{fig:A_comp_time} shows the simulation time required to solve the EoMs for the different models and mesh discretizations, averaged over the different oscillation amplitudes of \Cref{fig:A_FOM_ROM_comparison}. As can be expected, the simulation time increases with the number of FEs. Comparing the different models, the time required by the ROM is approximately one order of magnitude smaller compared to the time required by the FOM. The simulation of the different PROMs requires more computational effort than the ROM because of their enhanced ROB. This computational effort increases with the number of parameters used to describe the shape variations. 
+While simulation results of (P)ROMs are similar to those obtained with the FOM, they require significantly less computation efforts. Panel (A) of \Cref{fig:A_comp_time} shows the simulation time required to solve the EoMs for the different models and mesh discretizations, averaged over the different oscillation amplitudes of \Cref{fig:A_FOM_ROM_comparison}. As can be expected, the simulation time increases with the number of FEs. Comparing the different models, the time required by the ROM is approximately one order of magnitude smaller compared to the time required by the FOM. The simulation of the different PROMs requires more computational effort than the ROM because of their enhanced ROB. This computational effort increases with the number of parameters used to describe the shape variations, as they add PSs to the ROB and increase the size of the reduced tensors (see time per build in \Cref{tab:results_summary}). 
 
-Panels (B) and (C) of \Cref{fig:A_comp_time} split the computation effort of the ROM and the PROM with 3 parameters into two parts: the time needed to build the model (i.e., to construct the reduced order tensors) and the time needed to solve the EoMs. For both cases, the total computation effort is driven by the model building, which increases with the number of FEs, while the time needed to simulate the system, i.e., to solve the EoMs, is constant for the different discretization. This pattern is explained by the fact that the reduced order tensors are constructed by considering the contribution of each FE, but the dimensionality of the EoMs~\eqref{eq:red_EoMs} is independent of the mesh discretization. While the PROMs require more computational resources compared to the ROM, they allow the computation of analytical sensitivities, which are leveraged in the optimization pipeline introduced in \Cref{sec:05_optimization_pipeline}, whose performance is analyzed next.
+Panel (B) of \Cref{fig:A_comp_time} splits the computation effort of the ROM and the PROM with 3 parameters into two parts: the time needed to build the model (i.e., to construct the reduced order tensors) and the time needed to solve the EoMs. For both cases, the total computation effort is driven by the model building, which increases with the number of FEs, while the time needed to simulate the system, i.e., to solve the EoMs, is constant for the different discretization. This pattern is explained by the fact that the reduced order tensors are constructed by considering the contribution of each FE, but the dimensionality of the EoMs~\eqref{eq:red_EoMs} is independent of the mesh discretization. While the PROMs require more computational resources compared to the ROM, they allow the computation of analytical sensitivities, which are leveraged in the optimization pipeline introduced in \Cref{sec:05_optimization_pipeline}, whose performance is analyzed next.
 %
 \begin{figure}[tbp]
     \centering
     \includegraphics[width=0.95\linewidth]{img/A_FOM_PROM/08_A_results_computational_time.pdf}
-    \caption{Computation effort as a function of the number of finite elements, for different models. Panel (A) shows the total computation effort for the FOM, ROM and 3 PROMs with resepectively 3, 5, and 8 parameters. Panels (B) and (C) decompose the cost for the ROM and the PROM with 3 parameters into the time needed to build the model and the time needed to simulate it.}
+    \caption{Computation effort as a function of the number of finite elements, for different models. Panel (A) shows the total computation effort for the FOM, ROM and 3 PROMs with resepectively 3, 5, and 8 parameters. Panel (B) decomposes the cost for the ROM and the PROM with 3 parameters into the time needed to build the model and the time needed to simulate it.}
     \label{fig:A_comp_time}
 \end{figure}
 
@@ -98,15 +99,13 @@ We now turn to the shape optimization (SO) of soft swimmers, using the pipeline 
 \begin{tabular}{c|ccccc|cc}
 \toprule
 Case & \# Parameters & \# FEs & \# DoFs FOM & \# DoFs PROM  & \# Build \& EoMs & Time [min.] & Time/(Build \& EoMs) [min.] \\ \midrule 
-\SOOneSymbol$\,$    SO1 & 3 & 8086  & 5181  & 6 & 6 & 5.74  & 0.96  \\
-\SOTwoSymbol$\,$    SO2 & 5 & 8086  & 5181  & 8 & 6 & 7.86  & 1.31  \\
-\SOThreeSymbol$\,$  SO3 & 8 & 8086  & 5181  & 11 & 6 & 22.34 & 3.72  \\
-\SOOneSymbol$\,$    SO4 & 3 & 16009 & 9714  & 6 & 5 & 14.11 & 2.82  \\ 
-\SOTwoSymbol$\,$    SO5 & 5 & 16009 & 9714  & 8 & 6 & 21.90 & 3.65  \\
-\SOThreeSymbol$\,$  SO6 & 8 & 16009 & 9714  & 11 & 6 & 68.59 & 11.43 \\\bottomrule
+\SOOneSymbol$\,$    SO1 & 3 & 8086  & 5181  & 6  & 6 & 4.37 & 0.73 \\
+\SOTwoSymbol$\,$    SO2 & 5 & 8086  & 5181  & 8  & 7 & 4.97 & 0.71 \\
+\SOThreeSymbol$\,$  SO3 & 8 & 8086  & 5181  & 11 & 7 & 5.82 & 0.83 \\
+\SOOneSymbol$\,$    SO4 & 3 & 16009 & 9714  & 6  & 6 & 6.80 & 1.13 \\ 
+\SOTwoSymbol$\,$    SO5 & 5 & 16009 & 9714  & 8  & 8 & 9.16 & 1.15 \\
+\SOThreeSymbol$\,$  SO6 & 8 & 16009 & 9714  & 11 & 6 & 8.19 & 1.36 \\\bottomrule
 \end{tabular}
-
-
 \end{center}
 \end{table*}
 
@@ -122,7 +121,7 @@ Case & \# Parameters & \# FEs & \# DoFs FOM & \# DoFs PROM  & \# Build \& EoMs &
 
 %%
 %% SO 1
-\subsubsection{Experiment SO1}\label{sec:SO1} \SOOneSymbol The search space of the first experiment SO1 is composed of the 3 shape variations presented in the upper row of \Cref{fig:all_shape_variations}. Therefore, the parameter vector~$\xiv$ contains 3 parameters. We assign the following constraints to the parameters:~$-0.5 \leq \xi_1,\xi_2\leq0.5$ and~$-0.15\leq \xi_3\leq 0.15$. These constraints are summarized in \Cref{tab:constraint_summary}.
+\subsubsection{Experiment SO1}\label{sec:SO1} \SOOneSymbol The search space of the first experiment SO1 is composed of the 3 shape variations presented in the upper row of \Cref{fig:all_shape_variations}. Therefore, the parameter vector~$\xiv$ contains 3 parameters. We assign the following constraints to the parameters:~$-0.5 \leq \xi_1,\xi_2\leq0.5$ and~$-0.15\leq \xi_3\leq 0.15$. These constraints are summarized in \Cref{tab:constraint_summary}. For example, $\xi_3=0.15$ reduces the width of the fish by 15\%. As explained in \Cref{sec:PROM_ROB}, the shape-varied mesh maps the nominal nodes onto a target mesh configuration at~$\xi_i=1$. This target mesh configuration can be degenerated (e.g., zero thickness for $\xi_3$). The bounds used in SO1 are all~$|\xi_i|\le0.5$ and therefore keep the shape-varied mesh away from such degenerate meshes. Although not used in the cases SO1-SO6, the optimization pipeline accepts general linear constraints~$\bm{A}\xiv\le\bm{b}$ that can be used to constrain specific linear combinations of parameters and avoid potential meshing issues.
 
 \begin{table}[tbp]
 \footnotesize
@@ -148,14 +147,14 @@ $\xi_9$ & not used      & not used      &  $-0.01, 0.2$  \\\bottomrule
 \end{center}
 \end{table}
 
-The obtained optimal shape is depicted in \Cref{fig:SO1_opt_shape}. As could be intuitively expected, this simple example shows the creation of a thinner fish with a tail and a head, therefore maximizing its propulsion. The optimal fish traveled a distance 3.8 larger than the nominal fish (\Cref{fig:SO_dist_evolution}).
+The obtained optimal shape is depicted in \Cref{fig:SO1-SO3_optimal_shape}. As could be intuitively expected, this simple example shows the creation of a thinner fish with a tail and a head, therefore maximizing its propulsion. The optimal fish traveled a distance 3.8 larger than the nominal fish (\Cref{fig:SO_dist_evolution}).
 
-\begin{figure}[tbp]
+\begin{figure*}[tbp]
     \centering
-    \includegraphics[width=0.95\linewidth]{img/B_shape_optimization/SO1.pdf}
-    \caption{Optimal shape obtained for SO1, presented from two different viewpoints. The symbols and their values correspond to the optimal parameters obtained for each shape variation of the search space (\Cref{fig:all_shape_variations}).}
-    \label{fig:SO1_opt_shape}
-\end{figure}
+    \includegraphics[width=\linewidth]{img/B_shape_optimization/SO1-SO3_optimal_shape.pdf}
+    \caption{Optimal shape obtained for SO1, SO2, and SO3, presented from two different viewpoints. The symbols and their values correspond to the optimal parameters obtained for each shape variation of the search space (\Cref{fig:all_shape_variations}).}
+    \label{fig:SO1-SO3_optimal_shape}
+\end{figure*}
 
 This numerical case study is fast to solve, as reported in \Cref{tab:results_summary}. It took 5.74~\si{min} to converge and required 6 rebuilds of the PROM and resolving of the EoMs (see \Cref{fig:optimization_pipeline}), leading to an average of 0.96~\si{min} per build and EoMs solve. 
 
@@ -164,26 +163,15 @@ This numerical case study is fast to solve, as reported in \Cref{tab:results_sum
 
 %%
 %% SO 2
-\subsubsection{Experiment SO2}\label{sec:SO2} \SOTwoSymbol In this experiment, we augment the search space of SO1 replacing the shape~$\xi_3$ by the three shape variations in the second row of \Cref{fig:all_shape_variations}, for a total of 5 search parameters. Similarly to SO1, the optimal shape (\Cref{fig:SO2_opt_shape}) allows to outperform the nominal shape by a factor of 5.60 (\Cref{fig:SO_dist_evolution}). Because of the larger search space, SO2 requires slightly more computational effort than SO1 and converges in 7.86~\si{min} (1.31~\si{min} per build and EOMs solve).
+\subsubsection{Experiment SO2}\label{sec:SO2} \SOTwoSymbol In this experiment, we augment the search space of SO1 replacing the shape~$\xi_3$ by the three shape variations in the second row of \Cref{fig:all_shape_variations}, for a total of 5 search parameters. Similarly to SO1, the optimal shape (\Cref{fig:SO1-SO3_optimal_shape}) allows to outperform the nominal shape by a factor of 5.60 (\Cref{fig:SO_dist_evolution}). Because of the larger search space, SO2 requires slightly more computational effort than SO1 and converges in 7.86~\si{min} (1.31~\si{min} per build and EOMs solve).
 %
-\begin{figure}[tbp]
-    \centering
-    \includegraphics[width=0.95\linewidth]{img/B_shape_optimization/SO2.pdf}
-    \caption{Optimal shape obtained for SO2, presented from two different viewpoints. The symbols and their values correspond to the optimal parameters obtained for each shape variation of the search space (\Cref{fig:all_shape_variations}).}
-    \label{fig:SO2_opt_shape}
-\end{figure}
+
 
 %%
 %% SO 3
 \subsubsection{Experiment SO3}\label{sec:SO3} \SOThreeSymbol
-The numerical experiment SO3, which includes 8 parameters as shown in \Cref{fig:all_shape_variations}, results in the optimal shape \Cref{fig:SO3_opt_shape}. Compared to SO1 and SO2, the optimal shape is characterized by a more slender forebody and an enlarged tail, given the smaller body size. This optimal shape allows us to outperform the nominal shape by a factor 8 and the optimal shapes obtained in SO1 and SO2 as shown in \Cref{fig:SO_dist_evolution}. In terms of computational effort, SO3 converges in 12.6~\si{min}, which is fast but slower than SO1 (factor of 3.2) and SO2 (factor of 2.3) due to the larger number of search parameters.
+The numerical experiment SO3, which includes 8 parameters as shown in \Cref{fig:all_shape_variations}, results in the optimal shape \Cref{fig:SO1-SO3_optimal_shape}. Compared to SO1 and SO2, the optimal shape is characterized by a more slender forebody and an enlarged tail, given the smaller body size. This optimal shape allows us to outperform the nominal shape by a factor 8 and the optimal shapes obtained in SO1 and SO2 as shown in \Cref{fig:SO_dist_evolution}. In terms of computational effort, SO3 converges in 12.6~\si{min}, which is fast but slower than SO1 (factor of 3.2) and SO2 (factor of 2.3) due to the larger number of search parameters.
 %
-\begin{figure}[tbp]
-    \centering
-    \includegraphics[width=0.95\linewidth]{img/B_shape_optimization/SO3.pdf}
-    \caption{Optimal shape obtained for SO3, presented from two different viewpoints. The symbols and their values correspond to the optimal parameters obtained for each shape variation of the search space (\Cref{fig:all_shape_variations}).}
-    \label{fig:SO3_opt_shape}
-\end{figure}
 
 
 \subsubsection{Experiments SO4 to SO6}\label{sec:SO46} To assess the properties of our method for finer meshes, we re-run the experiments SO1 to SO3 using a finer FE mesh. The main characteristics of these case studies are reported in~\Cref{tab:results_summary}. The optimal shapes are identical to those of SO1-SO3 within the numerical accuracy limits of our pipeline and therefore are not explicitly shown. Because of the finer mesh discretization, the optimization requires more time to run (approximately a factor 3 compared to SO1-SO3), an increase which is mainly driven by the additional time required to build the PROMs (see \Cref{fig:A_comp_time}).
@@ -211,7 +199,9 @@ The results presented above show that the PROM-based optimization reliably finds
 
 The efficiency of the PROM-based approach is particularly clear when compared to the potential for a FOM- or ROM-based algorithms. The FOM is significantly more costly to run (\Cref{fig:A_comp_time}) and does not provide analytical sensitivities with respect to the shape parameters. An alternative would be to consider the ROM and perform a grid search without gradient. However, this is way less efficient than the PROM-based method: \Cref{tab:comparison_grid_search} shows that for a similar granularity of the search space as the rebuild threshold of the PROM-based algorithm, a ROM grid search would suffer from the curse of dimensionality with few parameters already. Even when solving for the corners of the search hyperbox, a ROM-based model is slower in most cases. These results confirm the appropriateness of the proposed optimization scheme.
 
-The quality of the design search space ultimately depends on the expressiveness of not only the single shape variations, but also their linear combinations. The optimization pipeline allows practitioners to rapidly test different designs of a specific morphological feature (e.g., the fish tail) while respecting manufacturing constraints
+The quality of the design search space ultimately depends on the expressiveness of not only the single shape variations, but also their linear combinations. The optimization pipeline allows practitioners to rapidly test different designs of a specific morphological feature (e.g., the fish tail) while respecting manufacturing or design requirements that can be expressed through constraints entering the cost function~\eqref{eq:cost_function}. The PROM also offers a cheap way to assess alternative shape variation basis: a single solution of the EoMs and sensitivity equations at the nominal shape provides the gradient of the cost with respect to every shape variation, therefore ranking their influence before any optimization (\Cref{tab:constraint_summary}). The successive enrichment of the shape basis from SO1 to SO3 further illustrates how extending~$\bm{U}$ enlarges the possible optimal design and improve the related swimming distance.
+
+The PROM gradient at the nominal shape provides a first-order ranking of the shape variations at no additional cost. Scaled by the half-range of each parameter, it is dominated by~$\xi_1$, followed by~$\xi_3$ (SO1) and~$\xi_6$ (SO2, SO3). Variations with a small nominal gradient, such as~$\xi_2$ and~$\xi_5$, still reach large values at the optimum. Their influence grows as the other parameters change, which a sensitivity analysis at the nominal shape alone would miss.
 
 \begin{table}[tbp]
 \footnotesize
