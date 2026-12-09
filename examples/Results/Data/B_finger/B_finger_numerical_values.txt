@@ -1,0 +1,42 @@
+Soft finger, shape optimisation: numerical values
+
+=== 1. Setup ===
+Block: 100 x 30 x 15 mm (L x W x H), passive layer 10 mm, muscle layer 5 mm
+Mesh: 20 x 4 x 6 HEX20 elements
+Actuation (active stress): -20 kPa, tip force: 0.210 N (downward, top edge of the tip)
+Shape bounds: |xi| <= 0.40
+xi_base = 0.40: passive layer thickness change at the clamp +6.0 mm (+60 %), zero at the tip
+xi_mid  = 0.40: passive layer thickness change at mid-length +4.0 mm (+40 %), zero at clamp and tip
+Reduced basis: 4 VMs + 10 MDs + 8 PSs = 22 vectors
+
+=== 2. PROM optimisation ===
+Start 1, xi0 = [+0.00 +0.00]: xi* = [+0.396 +0.146], w_tip PROM 8.08 mm, FOM 8.70 mm | 15 iterations, 6 PROM builds, 6.6 min
+Start 2, xi0 = [-0.20 +0.30]: xi* = [+0.395 +0.241], w_tip PROM 7.97 mm, FOM 8.57 mm | 60 iterations, 18 PROM builds, 17.6 min
+Start 3, xi0 = [+0.30 -0.30]: xi* = [+0.398 -0.006], w_tip PROM 8.13 mm, FOM 8.80 mm | 27 iterations, 9 PROM builds, 8.7 min
+Final FOM tip displacement over all optimisers: 8.57 to 8.80 mm (range 0.23 mm)
+Final xi_base over all optimisers: 0.395 to 0.398 | xi_mid: -0.006 to +0.244
+
+=== 3. FOM check and force capacity ===
+FOM tip displacement: nominal 3.46 mm, PROM optimum (start 1) 8.70 mm (x 2.51, +151 %)
+nominal  tip force at w_tip = 3.46 mm: 0.210 N (x 1.00) | blocked force: 0.234 N (x 1.00)
+PROM     tip force at w_tip = 3.46 mm: 0.303 N (x 1.44) | blocked force: 0.361 N (x 1.54)
+FD       tip force at w_tip = 3.46 mm: 0.299 N (x 1.42) | blocked force: 0.355 N (x 1.52)
+NM       tip force at w_tip = 3.46 mm: 0.294 N (x 1.40) | blocked force: 0.346 N (x 1.48)
+
+=== 4. Gradient of w_tip [mm] (PROM vs central finite differences) ===
+At the nominal shape, xi = [+0.000 +0.000]: w_tip PROM 2.49 mm, FOM 3.46 mm (-28 %)
+   dw/dxi: PROM [+36.14 +17.19] | ROM FD [+33.72 +14.84] | FOM FD [+31.97 +13.45]
+   dw/dxi scaled by the parameter range (2 xiMax): PROM [+28.91 +13.75] mm
+At the PROM optimum, xi = [+0.396 +0.146]: w_tip PROM 8.08 mm, FOM 8.70 mm (-7 %)
+   dw/dxi: PROM [+2.80 -0.15] | ROM FD [+2.15 -0.86] | FOM FD [+1.83 -1.13]
+   dw/dxi scaled by the parameter range (2 xiMax): PROM [+2.24 -0.12] mm
+
+=== 5. Comparison of the optimisers (from the nominal shape) ===
+PROM:     6 PROM builds,   6.6 min, xi* = [+0.396 +0.146], FOM w_tip 8.70 mm
+ROM FD:  40 ROM builds,  14.9 min, xi* = [+0.396 +0.100], FOM w_tip 8.75 mm
+ROM NM:  48 ROM builds,  17.6 min, xi* = [+0.397 +0.031], FOM w_tip 8.79 mm
+Time ratio vs PROM: FD x 2.2, NM x 2.7
+
+=== 6. FOM grid (7 x 7, 43 min) ===
+Best grid point: xi = [+0.400 +0.000], w_tip 8.81 mm | interpolated optimum: xi = [+0.400 -0.010], w_tip 8.81 mm
+Along xi_base = 0.40: w_tip from 7.37 to 8.81 mm over xi_mid in [-0.40, 0.40]
