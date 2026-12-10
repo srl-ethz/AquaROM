@@ -12,6 +12,8 @@
 %   3. static sensitivities vs FOM central differences
 %      (B_beam_finite_difference.m)
 %   4. shape identification (B_beam_shape_identification_dynamic.m)
+%   5. build time vs number of VMs and shape parameters
+%      (A_beam_model_variants.m, section 5)
 % Results with nVM vibration modes in the reduced bases (file suffix
 % _VM<nVM>). The values are printed and written to
 % Results/Data/B_beam/B_beam_numerical_values<suffix>.txt.
@@ -42,6 +44,8 @@ if isfile(file)
         L.delta0*1e3, L.delta0Lin*1e3, 100*(L.delta0/L.delta0Lin - 1), L.delta0PROM*1e3, ...
         100*(L.delta0PROM/L.delta0 - 1));
     out('Deflection limit: %.1f x nominal (PROM: %.3f mm)\n', L.deflectionFactor, L.deltaMax*1e3);
+    out('Optimiser: gamma %g, barrier weights 1/%g (bounds) and 1/%g (deflection), delta %g, rebuild every %d iterations, parameter criterion %g\n', ...
+        L.opt.gStepSize, L.opt.muBound, L.opt.muDelta, L.opt.rebuildThreshold, L.opt.nRebuild, L.opt.convCrit);
     out('Euler-Bernoulli optimum: xi = [%+.3f %+.3f], area %.3f\n', L.xiEB, prod(1 + L.xiEB));
     out('Timoshenko optimum: xi = [%+.3f %+.3f], area %.3f, FOM delta/delta0 %.3f (%+.1f %% vs limit)\n', ...
         L.xiT, prod(1 + L.xiT), L.deltaFOM_T/L.delta0, 100*(L.deltaFOM_T/L.delta0/L.deflectionFactor - 1));
@@ -117,6 +121,30 @@ if ~isempty(files)
             S = load(fileScan, 'scan'); [~, kMin] = min(S.scan.J);
             out('Case %d | scan | minimum at %+.3f | %d builds, %.0f s\n', D.ic, S.scan.xi(kMin), ...
                 numel(S.scan.xi), S.scan.time);
+        end
+    end
+end
+%% 5. BUILD TIME VERSUS VMS AND SHAPE PARAMETERS __________________________
+% build files of A_beam_model_variants.m (section 5); a central finite-
+% difference gradient needs 2m+1 ROM builds against one PROM build
+folderB = [dataFolder(1:end-7) 'A_beam/ModelVariants/'];
+nVMsBuild = [2 4 6]; mBuild = [0 2 4];
+if isfile(sprintf('%sbuild_VM%d_m%d.mat', folderB, nVMsBuild(1), mBuild(1)))
+    out('\n=== 5. Build time vs number of VMs (with MDs) and shape parameters m (case 1) ===\n');
+    out('VMs | m | DOFs | build [s] | static [s] | 1 PROM build / (2m+1) ROM builds\n');
+    for iv = 1:numel(nVMsBuild)
+        tROM = NaN;
+        for k = 1:numel(mBuild)
+            fileB = sprintf('%sbuild_VM%d_m%d.mat', folderB, nVMsBuild(iv), mBuild(k));
+            if ~isfile(fileB), continue, end
+            S = load(fileB, 'run'); r = S.run;
+            if r.m == 0
+                tROM = r.timeBuild;
+                out('%3d | %d | %4d | %9.1f | %10.3f | -\n', r.nVM, r.m, r.nDOFs, r.timeBuild, r.timeStatic);
+            else
+                out('%3d | %d | %4d | %9.1f | %10.3f | %.2f\n', r.nVM, r.m, r.nDOFs, r.timeBuild, ...
+                    r.timeStatic, r.timeBuild/((2*r.m + 1)*tROM));
+            end
         end
     end
 end

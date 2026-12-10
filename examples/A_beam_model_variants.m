@@ -16,12 +16,16 @@
 % per case) and simulation (time integration).
 %   4. basis enrichment diagnostic (ROM, 20x4x5): which deformation is
 %      missing in the loaded cases? Not a method: it uses FOM solutions.
+%   5. build time versus the number of vibration modes and of shape
+%      parameters (ROM: m = 0, PROM: m = 2, 4; 2, 4, 6 VMs with MDs, case
+%      1): model building and static solution only, in one session, to
+%      estimate the optimisation time (number of builds x build time)
 % Each run is saved in its own file and skipped if the file exists, so
 % meshes or longer simulations can be added later (e.g. overnight).
 % Run A_beam_FOM_PROM_real.m first: its FOM results are the
 % reference of sections 1 and 4. Tables and figures: A_beam_figures.m.
 %
-% Last modified: 07/12/2026, Mathieu Dubied, ETH Zurich
+% Last modified: 10/12/2026, Mathieu Dubied, ETH Zurich
 % ------------------------------------------------------------------------
 clear;
 close all;
@@ -34,6 +38,7 @@ RUN_BASIS = true;               % section 1 (~30 min)
 RUN_MESH  = false;              % section 2 (hours, FOM on the fine meshes)
 RUN_SHAPE = false;              % section 3 (~5 min)
 RUN_ENRICH = false;              % section 4 (~5 min)
+RUN_BUILD = true;               % section 5 (~30 min)
 OVERWRITE = false;              % recompute runs that are already saved
 dataFolder = 'Results/Data/A_beam/ModelVariants/';
 if ~exist(dataFolder, 'dir'), mkdir(dataFolder); end
@@ -226,5 +231,31 @@ if RUN_ENRICH && (~enrichDone || OVERWRITE)
         S = struct('run', out); save(file, '-struct', 'S');   % stored as 'run'
     end
 end
+%% 5. BUILD TIME VERSUS VMS AND SHAPE PARAMETERS __________________________
+% ROM (m = 0) and PROM (m = 2: height and width, m = 4: + tapers) with
+% nVM vibration modes and their MDs, case 1: building time (offline (P)ROM
+% + case part) and static solution time
+nVMsBuild = [2 4 6];
+mBuild = [0 2 4];
+if RUN_BUILD
+    [meshes, nodes, elements, sets] = beam_mesh(P);
+    for iv = 1:numel(nVMsBuild)
+        for k = 1:numel(mBuild)
+            file = sprintf('%sbuild_VM%d_m%d.mat', dataFolder, nVMsBuild(iv), mBuild(k));
+            if isfile(file) && ~OVERWRITE, continue, end
+            Pk = P; Pk.shape.active = 1:mBuild(k);
+            U = [];
+            if mBuild(k) > 0, U = beam_shape_variations(nodes, Pk); end
+            ROM = build_ROM_beam(meshes, nodes, elements, Pk, nVMsBuild(iv), U, true);
+            RC = ROM_case_beam(ROM, meshes, nodes, sets, P.cases(1), Pk);
+            out = struct('nVM', nVMsBuild(iv), 'm', mBuild(k), 'nDOFs', size(ROM.V, 2), ...
+                'timeBuild', ROM.time + RC.time, 'timeStatic', RC.timeStatic);
+            S = struct('run', out); save(file, '-struct', 'S');   % stored as 'run'
+            fprintf('%d VMs, m = %d: %d DOFs, build %.1f s, static %.3f s\n', out.nVM, out.m, ...
+                out.nDOFs, out.timeBuild, out.timeStatic);
+        end
+    end
+end
+
 save([dataFolder 'settings.mat'], 'nVMs', 'useMDs', 'meshList', 'casesMesh', ...
-    'tSimMesh', 'mList', 'enrichNames', 'models');
+    'tSimMesh', 'mList', 'enrichNames', 'models', 'nVMsBuild', 'mBuild');

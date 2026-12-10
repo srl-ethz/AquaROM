@@ -61,6 +61,9 @@ out('Reduced basis: %d VMs + %d MDs + %d PSs = %d vectors\n', nVM, nVM*(nVM + 1)
 load([forceFolder 'B_finger_force_FOM.mat'], 'fom');
 wFOM = @(name) fom.w(strcmp(fom.names, name));
 out('\n=== 2. PROM optimisation ===\n');
+S = load([forceFolder 'B_finger_force_PROM.mat'], 'opt'); opt = S.opt;
+out('Optimiser: gamma %g, barrier weight 1/%g, delta %g, rebuild every %d iterations, parameter criterion %g, relative cost criterion %g\n', ...
+    opt.gStepSize, opt.muBound, opt.rebuildThreshold, opt.nRebuild, opt.convCrit, opt.convCritRel);
 startNames = {'PROM', 'PROM start2', 'PROM start3'};
 tPROM = zeros(1, 3); nPROM = zeros(1, 3);
 for r = 1:3
