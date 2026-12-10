@@ -54,3 +54,7 @@ Run `startup.m` first. The examples of the paper are in `examples/`. The prefix 
 The `*_figures.m` and `*_numerical_values.m` scripts produce the figures and the values reported in the paper from the saved results in `examples/Results/`, without new simulations.
 
 The algorithm is implemented in `src/`, with the main file `src/Optimization/optimise_shape_3D.m` (fish) and its static counterparts `optimise_shape_beam_static.m` and `optimise_shape_finger_static.m`.
+
+## AI usage statement
+
+An AI coding assistant (Claude Code, Anthropic) was used to help write and restructure parts of the code, in particular the example, figure, and post-processing scripts, and this README. All code and results were reviewed and verified by the authors to the best of their knowledge.
