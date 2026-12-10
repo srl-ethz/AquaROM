@@ -2,9 +2,11 @@
 % fig_head_tail_motion.m
 %
 % Description: create a figure showing the motion of the head and the tail
-% node.
+% node. rectPos: [] (no frame), true (frame around the end of the head
+% trajectories of all models, in data units) or [x y w h] (frame in
+% normalised figure units).
 %
-% Last modified: 08/06/2025, Mathieu Dubied, ETH Zurich
+% Last modified: 09/12/2026, Mathieu Dubied, ETH Zurich
 % ------------------------------------------------------------------------
 function fig = fig_head_tail_motion(uHead_sol, uTail_sol, timePlot, ...
     Lx, Ly, rectPos)
@@ -18,7 +20,7 @@ function fig = fig_head_tail_motion(uHead_sol, uTail_sol, timePlot, ...
     uHead_PROM_5 = uHead_sol.uHead_PROM_5(1,:);
     uHead_PROM_8 = uHead_sol.uHead_PROM_8(1,:);
     
-    subplot(2,1,1);
+    axHead = subplot(2,1,1);
     hold on;
     p1 = plot(timePlot, uHead_FOM, '--', 'DisplayName', 'FOM', 'LineWidth', 1.0);
     p2 = plot(timePlot, uHead_ROM, 'DisplayName', 'ROM', 'LineWidth', 1.0);
@@ -96,7 +98,14 @@ function fig = fig_head_tail_motion(uHead_sol, uTail_sol, timePlot, ...
     end
 
     % add rectangle
-    if ~isempty(rectPos)
+    if islogical(rectPos) && rectPos
+        % frame around the last head positions of all models [s, cm]
+        yyaxis(axHead, 'left')
+        uEnd = [uHead_FOM(end), uHead_ROM(end), uHead_PROM_3(end), uHead_PROM_5(end), uHead_PROM_8(end)];
+        dy = 0.15*diff(ylim(axHead)); dt = 0.03*diff(xlim(axHead));
+        rectangle(axHead, 'Position', [timePlot(end) - dt, min(uEnd) - dy/2, 2*dt, max(uEnd) - min(uEnd) + dy], ...
+            'EdgeColor', 'k', 'LineWidth', 1.5, 'Clipping', 'off');
+    elseif ~isempty(rectPos)
         annotation('textbox', rectPos,...
         'BackgroundColor', 'none', ...
         'EdgeColor', 'black',...
