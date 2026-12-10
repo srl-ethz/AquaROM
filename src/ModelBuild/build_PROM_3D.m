@@ -18,7 +18,9 @@
 % OUTPUTS:
 % (1) V:                    ROB    
 % (2) PROM_Assembly:        PROM assembly
-% (3) tensors_PROM:         (reduced) tensors for the internal forces 
+% (3) tensors_PROM:         (reduced) first-order DpROM tensors for the
+%                           internal forces (reduced_tensors_DpROM_first_order.m)
+%                           and the parametric mass .M
 % (4) tailProperties:       properties of the tail pressure force
 %                           (matrices, tail elements etc.)
 % (5) spineProperties:      properties of the spine change in momentum
@@ -29,7 +31,7 @@
 % (8) actuRight:            vectors and matrices related to the actuation
 %                           muscle on the right (y<0)
 %     
-% Last modified: 05/02/2026, Mathieu Dubied, ETH Zürich
+% Last modified: 04/12/2026, Mathieu Dubied, ETH Zürich
 
 function [V,PROM_Assembly,tensors_PROM,tailProperties,spineProperties,dragProperties,actuLeft,actuRight] = ...
     build_PROM_3D(MeshNominal,nodes,elements,muscleBoundaries,U,USEJULIA,VOLUME,FORMULATION,varargin)
@@ -112,8 +114,14 @@ function [V,PROM_Assembly,tensors_PROM,tailProperties,spineProperties,dragProper
     PROM_Assembly.DATA.K = V.'*Kn*V;    % reduced stiffness matrix 
 
     % INTERNAL FORCES TENSORS _____________________________________________
-    tensors_PROM = reduced_tensors_DpROM(NominalAssembly, elements, ...
-    V, U, FORMULATION, VOLUME, USEJULIA)  ;
+    % first-order DpROM tensors: the PROM is only evaluated at xi = 0 of
+    % the current mesh (shape sensitivities with DpROM_dfdp.m), the
+    % second-order tensors of reduced_tensors_DpROM.m are not used
+    % tensors_PROM = reduced_tensors_DpROM(NominalAssembly, elements, ...
+    % V, U, FORMULATION, VOLUME, USEJULIA)  ;
+    tensors_PROM = reduced_tensors_DpROM_first_order(NominalAssembly, elements, ...
+        V, U, VOLUME, FORMULATION);
+    tensors_PROM.M = PROM_Assembly.ParametricMass();    % as reduced_tensors_DpROM.m
     
     % HYDRODYNAMIC FORCES _________________________________________________
     disp(' REDUCED REACTIVE FORCE/TENSORS (PROM)')

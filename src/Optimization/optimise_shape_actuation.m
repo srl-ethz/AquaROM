@@ -1,7 +1,13 @@
 % optimise_shape_actuation
 %
 % Description: Implementation of the co-optimisation of shape and simple
-% actuation signal. Section 6.3 of the paper
+% actuation signal. Section 6.3 of the paper. Step of optimise_shape_3D.m:
+% barrier scaling dp = -(diag(1./(gStepSize*w)) + Hb)\(nabla L) (w: 1 for
+% the shape, learningRateActu for the actuation), fraction to the boundary
+% of the constraints and of the trust region (rebuildThreshold for the
+% shape, rebuildThresholdActu for the actuation), backtracking; rebuild at
+% 90 % of the thresholds; stopping on the parameter change (convCrit) or on
+% the relative cost change over the last 6 iterations (convCritRel).
 %
 % INPUTS: 
 % (1) myElementConstructor: defines the type of element and material
@@ -20,6 +26,8 @@
 % (12) maxIteration:maximum number of iterations
 % (13) convCrit:    convergence criterium. Norm between two successive
 %                   optimal paramter vectors
+%      convCritRel: convergence criterium on the relative change of the
+%                   cost over the last 6 iterations (default 2e-3)
 % (14) FORMULATION: order of the Neumann approximation (N0/N1/N1t)
 % (15) VOLUME:      integration over defected (1) or nominal volume (0)
 % (16) USEJULIA:    use of JULIA (1) for the computation of internal forces
@@ -38,18 +46,18 @@
 %                   function part
 % (6) xEvo:         evolution of the swimming distance
 % (7) nablaEvo      evolution of the gradient (no weighting)
-% (8) nablaWEvo     evoluation of the gradient (weighted)
+% (8) nablaWEvo     evolution of the scaled gradient, -dp/gStepSize
 % (8) nIt:          number of iterations
 % (9) rebuildIdx:   indexes of the iterations at which a model re-build was
 %                   performed (PROM build)
 %
-% Last modified: 07/02/2026, Mathieu Dubied, ETH Zurich
+% Last modified: 04/12/2026, Mathieu Dubied, ETH Zurich
 
 function out = optimise_shape_actuation(myElementConstructor,nset,nodes,elements, ...
                              muscleBoundaries,kActu,U,h,tmax,A,b,varargin)
 
     % parse input
-    [maxIteration,convCrit,convCritCost,barrierParam,gStepSize,nRebuild,...
+    [maxIteration,convCrit,convCritRel,barrierParam,gStepSize,nRebuild,...
         rebuildThreshold,wSize,FORMULATION,VOLUME,USEJULIA, ...
         paramInit, w1, w2, alphaActu, ...
         rebuildThresholdActu, learningRateActu] = parse_inputs(varargin{:});
@@ -88,8 +96,8 @@ function out = optimise_shape_actuation(myElementConstructor,nset,nodes,elements
     pEvo = p_k;
     
     nParam = length(p_k);
-    gradientWeights = ones(1,nParam);
-    gradientWeights(end)=learningRateActu;  % separate learning rate for actuation parameter
+    stepWeights = [ones(nShapeParam,1); learningRateActu*ones(nActuParam,1)];  % separate step size for actuation parameter
+    thresholds = [rebuildThreshold*ones(nShapeParam,1); rebuildThresholdActu*ones(nActuParam,1)];  % trust region
 
     % Mesh
             
@@ -171,8 +179,8 @@ function out = optimise_shape_actuation(myElementConstructor,nset,nodes,elements
         fprintf('**************************************\n')
 
         % possible rebuilding of a PROM
-        if check_cond_rebuild(k,lastRebuild,nRebuild,xiRebuild_k,rebuildThreshold,maxIteration) || ...
-                check_cond_rebuild_actu(pActuRebuild_k, rebuildThresholdActu)
+        if check_cond_rebuild(k,lastRebuild,nRebuild,xiRebuild_k,0.9*rebuildThreshold,maxIteration) || ...
+                check_cond_rebuild_actu(pActuRebuild_k, 0.9*rebuildThresholdActu)
             lastRebuild = k;
             rebuildIdx = [rebuildIdx, lastRebuild]; 
          
@@ -227,12 +235,7 @@ function out = optimise_shape_actuation(myElementConstructor,nset,nodes,elements
             % approximate new solution under new xi, using sensitivity
             fprintf('____________________\n')
             fprintf('Approximating solutions...\n')
-            if size(p_k,1)>1
-                S=tensor(S);
-                eta_k = eta_0k + double(ttv(S,pRebuild_k,2));
-            else
-                eta_k = eta_0k + S*pRebuild_k;
-            end
+            eta_k = approximate_solution(eta_0k, S, pRebuild_k);
 
             for a=1:tmax/h
                 uTail(:,a) = V(tailProperties.tailNode*3-2:tailProperties.tailNode*3,:)*eta_k(:,a);
@@ -254,69 +257,49 @@ function out = optimise_shape_actuation(myElementConstructor,nset,nodes,elements
         
         % update optimal parameter
         fprintf('____________________\n')
-        fprintf('Updating optimal parameter...\n') 
-        updatedGradientWeights = adapt_learning_rate(nablaEvo,gradientWeights);
-
-        if ~all(gradientWeights == updatedGradientWeights) 
-            gradientWeights = updatedGradientWeights;      
+        fprintf('Updating optimal parameter...\n')
+        % step: barrier scaling dp = -(diag(1./(gStepSize*w)) + Hb)\nablaLr,
+        % with w the relative step size of each parameter (1 for the shape,
+        % learningRateActu for the actuation) and Hb the curvature of the log
+        % barriers of the constraints A*p <= b
+        s = b - A*p_k;
+        Hb = A.'*(A./(barrierParam(:).*s.^2));
+        dp = -((diag(1./(gStepSize*stepWeights)) + Hb) \ nablaLr);
+        % fraction to the boundary: the parameters stay strictly inside the
+        % constraints and the trust region |p - p_r| <= thresholds of the
+        % first-order solution (p_r: parameters of the last rebuild)
+        pR = p_k - pRebuild_k;
+        Atr = [A; eye(nParam); -eye(nParam)];
+        btr = [b; pR + thresholds; thresholds - pR];
+        dp = fraction_to_boundary(Atr, btr, p_k, dp, 0.95)*dp;
+        % backtracking: step halved while the cost (first-order solution)
+        % does not decrease enough (Armijo)
+        for j = 1:30
+            etaNew = approximate_solution(eta_0k, S, pRebuild_k + dp);
+            LNew = reduced_cost_function_w_constraints_multi_objective(p_k + dp,etaNew,V,A,b,barrierParam,wSize,w1,w2,alphaActu);
+            if LNew <= L + 1e-4*nablaLr.'*dp, break, end
+            dp = dp/2;
         end
 
-        p_k = p_k - gStepSize*diag(gradientWeights)*nablaLr
-        pRebuild_k = pRebuild_k - gStepSize*diag(gradientWeights)*nablaLr;
+        p_k = p_k + dp
+        pRebuild_k = pRebuild_k + dp;
         xi_k = p_k(1:nShapeParam);
         pActu_k = p_k(nShapeParam+1:end);
         xiRebuild_k = pRebuild_k(1:nShapeParam);
         pActuRebuild_k = pRebuild_k(nShapeParam+1:end);
-        
-        nablaWEvo = [nablaWEvo, diag(gradientWeights)*nablaLr];
-
-        p_k_clipped = clip_infeasible_parameters(p_k,A,b);
-        if ~all(p_k_clipped == p_k)
-            idxToChange = find(p_k~=p_k_clipped);
-            for idx = 1:length(idxToChange)
-               gradientWeights(idxToChange(idx)) = ...
-                   0.5*gradientWeights(idxToChange(idx));
-               fprintf('Adapting learning rate for xi%d to %.3f...\n',...
-                   idxToChange(idx),gradientWeights(idxToChange(idx)))
-                barrierParam(idxToChange(idx)*2-1:idxToChange(idx)*2) = ...
-                    0.5*barrierParam(idxToChange(idx)*2-1:idxToChange(idx)*2);
-                fprintf('Decreasing barrier parameter %d to %.3f...\n',...
-                    idxToChange(idx),barrierParam(idxToChange(idx)*2-1))
-            end
-            pRebuild_k = pRebuild_k + (p_k_clipped - p_k);
-            p_k = p_k_clipped;
-            xi_k = p_k(1:nShapeParam);
-            pActu_k = p_k(nShapeParam+1:end);
-            xiRebuild_k = pRebuild_k(1:nShapeParam);
-            pActuRebuild_k = pRebuild_k(nShapeParam+1:end);
-            
-        end
-
+        nablaWEvo = [nablaWEvo, -dp/gStepSize];
 
         pEvo = [pEvo,p_k];
         pRebuildEvo = [pRebuildEvo,pRebuild_k];
-        
-        % possible exit conditions
-        if size(p_k,1) >1
-            if norm(pEvo(:,end)-pEvo(:,end-1))<convCrit
-                exitMsg  = sprintf('Convergence criterion of %.3f (parameters) fulfilled\n',convCrit);
-                break
-            elseif length(LEvo)>7
-                if var(LEvo(end-6:end)) < convCritCost
-                    exitMsg  = sprintf('Convergence criterion of %.3f (cost) fulfilled\n',convCritCost);
-                    break
-                end
-            end
-        else
-            if norm(pEvo(end)-pEvo(end-1))<convCrit
-                exitMsg = fprintf('Convergence criterion of %.3f(parameters) fulfilled\n',convCrit);
-                break
-            elseif length(LEvo)>7
-                if var(LEvo(end-6:end)) < convCritCost
-                    exitMsg = sprintf('Convergence criterion of %.3f (cost) fulfilled\n',convCritCost);
-                    break
-                end
-            end
+
+        % possible exit conditions: parameter change, or relative change of
+        % the cost over the last 6 iterations
+        if norm(pEvo(:,end)-pEvo(:,end-1)) < convCrit
+            exitMsg = sprintf('Convergence criterion of %.3f (parameters) fulfilled\n',convCrit);
+            break
+        elseif length(LEvo) > 7 && abs(LEvo(end)-LEvo(end-6)) < convCritRel*abs(LEvo(end))
+            exitMsg = sprintf('Convergence criterion of %.0e (relative cost) fulfilled\n',convCritRel);
+            break
         end
 
         if k == maxIteration
@@ -333,12 +316,12 @@ function out = optimise_shape_actuation(myElementConstructor,nset,nodes,elements
 end
 
 % Parse input _____________________________________________________________
-function [maxIteration,convCrit,convCritCost,barrierParam,gStepSize, ...
+function [maxIteration,convCrit,convCritRel,barrierParam,gStepSize, ...
     nRebuild,rebuildThreshold,wSize,FORMULATION,VOLUME,USEJULIA,...
     paramInit,w1,w2,alphaActu, rebuildThresholdActu, learningRateActu] = parse_inputs(varargin)
     defaultMaxIteration = 50;
     defaultConvCrit = 0.001;
-    defaultConvCritCost = 0.1;
+    defaultConvCritRel = 2e-3;
     defaultBarrierParam = 500;
     defaultGStepSize = 0.1;
     defaultNRebuild = 10;
@@ -358,7 +341,7 @@ function [maxIteration,convCrit,convCritCost,barrierParam,gStepSize, ...
                     {'numeric'},{'nonempty','integer','positive'}) );
     addParameter(p,'convCrit',defaultConvCrit,@(x)validateattributes(x, ...
                     {'numeric'},{'nonempty','positive'}) );
-    addParameter(p,'convCritCost',defaultConvCritCost,@(x)validateattributes(x, ...
+    addParameter(p,'convCritRel',defaultConvCritRel,@(x)validateattributes(x, ...
                     {'numeric'},{'nonempty','positive'}) );
     addParameter(p,'barrierParam',defaultBarrierParam,@(x)validateattributes(x, ...
                     {'numeric'},{'nonempty','positive'}) );
@@ -393,7 +376,7 @@ function [maxIteration,convCrit,convCritCost,barrierParam,gStepSize, ...
     
     maxIteration = p.Results.maxIteration;
     convCrit = p.Results.convCrit;
-    convCritCost = p.Results.convCritCost;
+    convCritRel = p.Results.convCritRel;
     barrierParam = p.Results.barrierParam;
     gStepSize = p.Results.gStepSize;
     nRebuild = p.Results.nRebuild;
@@ -408,6 +391,16 @@ function [maxIteration,convCrit,convCritCost,barrierParam,gStepSize, ...
     alphaActu = p.Results.alphaActu;
     rebuildThresholdActu = p.Results.rebuildThresholdActu;
     learningRateActu = p.Results.learningRateActu;
+end
+
+% First-order solution ____________________________________________________
+function eta = approximate_solution(eta0, S, dp)
+    % eta ~ eta_0 + S*dp (S: [n x m x N] trajectory sensitivity)
+    if numel(dp) > 1
+        eta = eta0 + double(ttv(tensor(S),dp,2));
+    else
+        eta = eta0 + S*dp;
+    end
 end
 
 % Check condition for rebuild _____________________________________________
@@ -425,11 +418,6 @@ function cond = check_cond_rebuild(k,lastRebuild,nRebuild, xiRebuild_k, ...
         fprintf('____________________\n')
         fprintf('Rebuilding PROM (delta xi>threshold) for \n') 
         fprintf(' xi%.0f \n', criticalParams) 
-    elseif maxIteration-k<0.2*maxIteration ...
-            && mod(k-lastRebuild,int16(nRebuild/1.33)) == 0
-        cond = 1;
-        fprintf('____________________\n')
-        fprintf('Rebuilding PROM (max lin. iteration - close to end) ...\n')
     end
     
 end
@@ -446,44 +434,6 @@ function cond = check_cond_rebuild_actu(pActuRebuild_k, rebuildThresholdActu)
     
 end
 
-% Adapt gradient __________________________________________________________
-function gradientWeights = adapt_learning_rate(nablaEvo,currentGradientWeights)
-    nParam = size(nablaEvo,1);
-    gradientWeights = currentGradientWeights;
-    for p = 1:nParam
-        if sign(nablaEvo(p,end-1)) ~= sign(nablaEvo(p,end)) ...
-                && nablaEvo(p,end-1) ~= 0
-            fprintf('')
-            gradientWeights(p) = 0.5*currentGradientWeights(p);
-            fprintf('Adapting learning rate for xi%d to %.3f...\n',p,gradientWeights(p))
-        end
-    end
-end
-
-% Clip infeasible parameters ______________________________________________
-% Note: only work for constraint containing a single parameter
-function param = clip_infeasible_parameters(p,A,b)
-
-    param = p;
-
-    % check if problem is infeasible
-    if ~all(A*p<b)
-        constrIdxToClip = find(A*p>b);   
-        
-        % iterate over violated constraints
-        for i = 1:length(constrIdxToClip)
-            constrIdx = constrIdxToClip(i);
-
-            % only consider constraints containing a single parameter
-            if length(find(A(constrIdx,:))) == 1
-                paramIdxToClip = find(A(constrIdx,:));
-                param(paramIdxToClip) = sign(A(constrIdx,paramIdxToClip))*b(constrIdx) - sign(A(constrIdx,paramIdxToClip))*0.025*b(constrIdx);
-                fprintf('Clipping  parameter %d to the value %d \n',paramIdxToClip,param(paramIdxToClip))
-            end
-        end
-    end
-end
- 
 % Wrap output _____________________________________________________________
 function out = wrap_output(exitMsg,pStar,pEvo,LEvo,LwoBEvo,LObj1Evo,LObj2Evo,xEvo, ...
     nablaEvo,nablaWEvo,nIt,rebuildIdx,pRebuildEvo)

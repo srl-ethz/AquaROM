@@ -31,7 +31,7 @@
 % (1) TI_NL_PROM:           struct containing the solutions and related
 %                           information
 %     
-% Last modified: 07/02/2026, Mathieu Dubied, ETH Zurich
+% Last modified: 04/12/2026, Mathieu Dubied, ETH Zurich
 
 function TI_NL_PROM = solve_EoMs_and_sensitivities_co(V,PROM_Assembly,fIntTensors,tailProperties,spineProperties,dragProperties,actuTop,actuBottom,kActu,h,tmax,pActu)
 
@@ -120,7 +120,11 @@ function TI_NL_PROM = solve_EoMs_and_sensitivities_co(V,PROM_Assembly,fIntTensor
     % actuation forces are needed.
 
     % internal forces
-    pd_fint = @(eta)DpROM_derivatives_lightweight(eta,fIntTensors);
+    % dF/dxi from the first-order DpROM tensors (DpROM_dfdp.m, same result as
+    % DpROM_derivatives_lightweight.m with the full tensors), dM/dxi from .M
+    % pd_fint = @(eta)DpROM_derivatives_lightweight(eta,fIntTensors);
+    dMdp = cat(3, fIntTensors.M{2:end});
+    pd_fint = @(eta) struct('dfdp', DpROM_dfdp(eta, fIntTensors), 'dMdp', dMdp);
 
     % actuation forces
     pd_actuTop = @(a)PROM_actu_derivatives(actuTop,a);
