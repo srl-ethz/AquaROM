@@ -23,14 +23,15 @@
 %   tensors: a struct variable with the following fields:     
 %       .Tr3
 %       .Tr4
-%       .Tr5
+%       (.Tr5: not computed, second order in xi, not used by the
+%       first-order pipeline, PROM_drag_derivatives_lightweight.m)
 %      	.time           computational time
 %     
 %
 % Additional notes:
 %   - List of currently supported elements: TRI3
 %
-% Last modified: 29/10/2023, Mathieu Dubied, ETH Zurich
+% Last modified: 04/12/2026, Mathieu Dubied, ETH Zurich
 
 function tensors = compute_drag_tensors_PROM(PROMAssembly, skinElements, skinElementFaces, rho, VHead) 
 
@@ -54,10 +55,11 @@ function tensors = compute_drag_tensors_PROM(PROMAssembly, skinElements, skinEle
     Tr4 = PROMAssembly.tensor_skin_4('Te2',[m md m m],'weights', skinElements, skinElementFaces, rho, VHead);
     fprintf('   4th order term - Tr4: %.2f s\n',toc)
 
-    tic;
-    Tr5 = PROMAssembly.tensor_skin_5('Te3',[m md md m m],'weights', skinElements, skinElementFaces, rho, VHead);
-    fprintf('   5th order term - Tr5: %.2f s\n',toc)
-    
+    % Tr5 (second order in xi) not used by the first-order pipeline
+    % tic;
+    % Tr5 = PROMAssembly.tensor_skin_5('Te3',[m md md m m],'weights', skinElements, skinElementFaces, rho, VHead);
+    % fprintf('   5th order term - Tr5: %.2f s\n',toc)
+
     % display time needed for computation
     time = toc(t0);
     fprintf(' TOTAL TIME: %.2f s\n',time)
@@ -65,7 +67,7 @@ function tensors = compute_drag_tensors_PROM(PROMAssembly, skinElements, skinEle
     % store outputs   
     tensors.Tr3 = Tr3;
     tensors.Tr4 = Tr4;
-    tensors.Tr5 = Tr5;
+    % tensors.Tr5 = Tr5;
     tensors.time = time;
 
 end
