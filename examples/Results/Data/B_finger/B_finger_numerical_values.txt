@@ -10,6 +10,7 @@ xi_mid  = 0.40: passive layer thickness change at mid-length +4.0 mm (+40 %), ze
 Reduced basis: 4 VMs + 10 MDs + 8 PSs = 22 vectors
 
 === 2. PROM optimisation ===
+Optimiser: gamma 0.003, barrier weight 1/100, delta 0.1, rebuild every 4 iterations, parameter criterion 0.001, relative cost criterion 0.002
 Start 1, xi0 = [+0.00 +0.00]: xi* = [+0.396 +0.146], w_tip PROM 8.08 mm, FOM 8.70 mm | 15 iterations, 6 PROM builds, 6.6 min
 Start 2, xi0 = [-0.20 +0.30]: xi* = [+0.395 +0.241], w_tip PROM 7.97 mm, FOM 8.57 mm | 60 iterations, 18 PROM builds, 17.6 min
 Start 3, xi0 = [+0.30 -0.30]: xi* = [+0.398 -0.006], w_tip PROM 8.13 mm, FOM 8.80 mm | 27 iterations, 9 PROM builds, 8.7 min

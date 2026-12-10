@@ -1,0 +1,33 @@
+Fish shape optimisation SO1-SO6: numerical values
+
+=== 1. Settings (all: delta = 0.15, rebuild every 8 iterations, relative cost criterion 3e-03) ===
+SO1: gamma 4e-04, barrier weight 1/10 = 0.10, parameter criterion 0.004
+SO2: gamma 5e-04, barrier weight 1/2 = 0.50, parameter criterion 0.010
+SO3: gamma 3e-04, barrier weight 1/2 = 0.50, parameter criterion 0.015
+SO4: gamma 2e-04, barrier weight 1/10 = 0.10, parameter criterion 0.002
+SO5: gamma 2e-04, barrier weight 1/2 = 0.50, parameter criterion 0.004
+SO6: gamma 3e-04, barrier weight 1/1 = 1.00, parameter criterion 0.015
+
+=== 2. Results ===
+case | x nominal [cm] | x optimal [cm] | gain | builds | time [min] | time/build [min] | xi*
+SO1 |  1.24 |  4.81 | 3.87 | 6 |  4.37 | 0.73 | [-0.499 0.315 0.15]
+SO2 |  1.24 |  7.03 | 5.68 | 7 |  4.97 | 0.71 | [-0.498 0.329 0.399 0.491 0.498]
+SO3 |  1.24 |  9.80 | 7.89 | 7 |  5.82 | 0.83 | [-0.498 0.365 0.299 0.391 0.398 0.249 0.248 0.144]
+SO4 |  1.21 |  4.86 | 4.03 | 6 |  6.80 | 1.13 | [-0.5 0.302 0.15]
+SO5 |  1.20 |  7.09 | 5.92 | 8 |  9.16 | 1.15 | [-0.499 0.35 0.4 0.494 0.499]
+SO6 |  1.20 |  9.75 | 8.11 | 6 |  8.19 | 1.36 | [-0.498 0.385 0.299 0.391 0.398 0.249 0.248 0.184]
+
+=== 3. Cost gradient (without barriers) at the nominal shape x half-range of each parameter ===
+SO1: xi1 +54.9 (bounds -0.5, 0.5) | xi2 -5.5 (bounds -0.5, 0.5) | xi3 -31.8 (bounds -0.15, 0.15)
+SO2: xi1 +54.4 (bounds -0.5, 0.5) | xi2 -5.4 (bounds -0.5, 0.5) | xi4 -16.2 (bounds -0.4, 0.4) | xi5 -5.4 (bounds -0.5, 0.5) | xi6 -25.0 (bounds -0.5, 0.5)
+SO3: xi1 +54.5 (bounds -0.5, 0.5) | xi2 -5.5 (bounds -0.5, 0.5) | xi4 -12.3 (bounds -0.3, 0.3) | xi5 -4.4 (bounds -0.4, 0.4) | xi6 -19.6 (bounds -0.4, 0.4) | xi7 +0.6 (bounds -0.25, 0.25) | xi8 -8.6 (bounds -0.25, 0.25) | xi9 -2.5 (bounds -0.01, 0.2)
+SO4: xi1 +103.5 (bounds -0.5, 0.5) | xi2 -9.4 (bounds -0.5, 0.5) | xi3 -65.0 (bounds -0.15, 0.15)
+SO5: xi1 +102.9 (bounds -0.5, 0.5) | xi2 -9.3 (bounds -0.5, 0.5) | xi4 -30.9 (bounds -0.4, 0.4) | xi5 -9.3 (bounds -0.5, 0.5) | xi6 -48.5 (bounds -0.5, 0.5)
+SO6: xi1 +103.1 (bounds -0.5, 0.5) | xi2 -9.3 (bounds -0.5, 0.5) | xi4 -23.6 (bounds -0.3, 0.3) | xi5 -7.5 (bounds -0.4, 0.4) | xi6 -38.3 (bounds -0.4, 0.4) | xi7 +1.9 (bounds -0.25, 0.25) | xi8 -14.8 (bounds -0.25, 0.25) | xi9 -2.3 (bounds -0.01, 0.2)
+
+=== 4. SO1: PROM vs ROM finite differences vs Nelder-Mead (B_fish_FD_ROM_comparison.m) ===
+PROM:     6 PROM builds,   4.4 min, xi* [-0.499 0.315 0.15]
+ROM FD:  49 ROM builds,   20.0 min, xi* [-0.5 0.36 0.15]
+ROM NM:  71 ROM builds,   29.7 min, xi* [-0.5 0.375 0.15]
+ROM cost at the final shapes (PROM, FD, NM): [-491.96 -493.31 -493.66], max. difference 0.34 %
+Time ratio vs PROM: FD x 4.6, NM x 6.8

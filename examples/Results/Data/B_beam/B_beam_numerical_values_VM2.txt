@@ -3,6 +3,7 @@ Clamped beam, shape optimisation: numerical values (2 VMs in the reduced bases)
 === 1. Lightest beam, linear regime (10 g payload) ===
 Nominal tip deflection: FOM 8.606 mm (linear FOM 8.546 mm, +0.70 %), PROM 8.555 mm (-0.60 % vs FOM)
 Deflection limit: 1.2 x nominal (PROM: 10.266 mm)
+Optimiser: gamma 0.1, barrier weights 1/1000 (bounds) and 1/100 (deflection), delta 0.1, rebuild every 5 iterations, parameter criterion 0.0001
 Euler-Bernoulli optimum: xi = [-0.040 -0.300], area 0.672
 Timoshenko optimum: xi = [-0.044 -0.300], area 0.669, FOM delta/delta0 1.223 (+1.9 % vs limit)
 FOM grid (7 x 7, 49 FOM solves, 543 s): best point [+0.000 -0.300], area 0.700 | interpolated [-0.030 -0.300], area 0.679
@@ -62,3 +63,15 @@ nonlinear (102 g at tip, m = 4): w PROM 25.698 / FOM 26.411 mm (-2.7 %)
 Case 1 | PROM | xi 0.15 (hidden 0.15) | 25 iterations, 6 builds, 132 s
 Case 1 | FD   | xi 0.149 (hidden 0.15) | 25 iterations, 18 builds, 130 s
 Case 1 | scan | minimum at +0.150 | 13 builds, 93 s
+
+=== 5. Build time vs number of VMs (with MDs) and shape parameters m (case 1) ===
+VMs | m | DOFs | build [s] | static [s] | 1 PROM build / (2m+1) ROM builds
+  2 | 0 |    5 |       3.9 |      0.019 | -
+  2 | 2 |    9 |       6.5 |      0.004 | 0.33
+  2 | 4 |   13 |      12.6 |      0.004 | 0.36
+  4 | 0 |   14 |       6.5 |      0.004 | -
+  4 | 2 |   22 |      33.9 |      0.015 | 1.04
+  4 | 4 |   30 |     140.4 |      0.024 | 2.40
+  6 | 0 |   27 |      23.9 |      0.016 | -
+  6 | 2 |   39 |     248.7 |      0.037 | 2.08
+  6 | 4 |   51 |    1109.9 |      0.139 | 5.17

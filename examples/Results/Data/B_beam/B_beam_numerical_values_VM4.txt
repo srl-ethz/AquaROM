@@ -1,0 +1,28 @@
+Clamped beam, shape optimisation: numerical values (4 VMs in the reduced bases)
+
+=== 1. Lightest beam, linear regime (10 g payload) ===
+Nominal tip deflection: FOM 8.606 mm (linear FOM 8.546 mm, +0.70 %), PROM 8.585 mm (-0.24 % vs FOM)
+Deflection limit: 1.2 x nominal (PROM: 10.303 mm)
+Euler-Bernoulli optimum: xi = [-0.040 -0.300], area 0.672
+Timoshenko optimum: xi = [-0.044 -0.300], area 0.669, FOM delta/delta0 1.223 (+1.9 % vs limit)
+FOM grid (7 x 7, 49 FOM solves, 543 s): best point [+0.000 -0.300], area 0.700 | interpolated [-0.030 -0.300], area 0.679
+method | initial design | xi* | area (vs FOM grid optimum) | FOM delta/delta0 | iterations | builds | time [s]
+PROM   | [+0.00 +0.00] | [-0.022 -0.299] | 0.686 (+1.0 %) | 1.165 | 13 | 6 | 203
+PROM   | [+0.25 -0.20] | [-0.022 -0.299] | 0.686 (+1.0 %) | 1.165 | 13 | 6 | 204
+PROM   | [-0.10 +0.25] | [-0.022 -0.299] | 0.686 (+1.0 %) | 1.165 | 18 | 8 | 275
+PROM   | range over the initial designs: 6-8 builds, 203-275 s
+ROM FD | [+0.00 +0.00] | [-0.022 -0.299] | 0.686 (+1.0 %) | 1.165 | 13 | 30 | 213
+ROM FD | [+0.25 -0.20] | [-0.022 -0.299] | 0.686 (+1.0 %) | 1.165 | 13 | 30 | 214
+ROM FD | [-0.10 +0.25] | [-0.022 -0.299] | 0.686 (+1.0 %) | 1.165 | 18 | 40 | 290
+ROM FD | range over the initial designs: 30-40 builds, 213-290 s
+ROM NM | [+0.00 +0.00] | [-0.022 -0.299] | 0.686 (+1.0 %) | 1.164 | 60 evals | 45 | 312
+ROM NM | [+0.25 -0.20] | [-0.022 -0.299] | 0.686 (+1.0 %) | 1.164 | 78 evals | 63 | 429
+ROM NM | [-0.10 +0.25] | [-0.022 -0.299] | 0.686 (+1.0 %) | 1.165 | 63 evals | 48 | 324
+ROM NM | range over the initial designs: 45-63 builds, 312-429 s
+ROM FD / PROM, same initial design: builds x5.0-5.0, time x1.0-1.1 (mean x1.0)
+ROM NM / PROM, same initial design: builds x6.0-10.5, time x1.2-2.1 (mean x1.6)
+
+=== 2. Lightest beam, nonlinear regime (102 g at tip, m = 2) ===
+Nominal tip deflection: FOM 26.411 mm, ROM 25.902 mm (-1.93 % vs FOM)
+PROM nominal deflection 25.987 mm (-1.61 % vs FOM), limit 31.184 mm
+FOM grid (7 x 7, 49 FOM solves, 752 s): best point [+0.100 -0.300], area 0.770 | interpolated [+0.050 -0.300], area 0.735
