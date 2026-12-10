@@ -1,10 +1,8 @@
-# Shape Optimization Pipeline Using Parametric Reduced Order Models: An Application to Soft Swimmers
+# Shape Optimization Using Parametric Reduced Order Models: Applications to Soft Robots
 
-## Introduction
+This repo contains the code of the paper *Shape Optimization Using Parametric Reduced Order Models: Applications to Soft Robots* by Mathieu Dubied, Paolo Tiso, and Robert K. Katzschmann ([arXiv:2511.01031](https://arxiv.org/abs/2511.01031)).
 
-This repo contains the code used in the paper ``Shape Optimization Pipeline Using Parametric Reduced Order Models: An Application to Soft Swimmers'' by Mathieu Dubied, Paolo Tiso, and Robert K. Katzschmann [TODO: add link to paper once available]. 
-
-The code uses a slightly modified version of the FEM code YetAnotherFEcode (https://github.com/jain-shobhit/YetAnotherFEcode, https://zenodo.org/records/15257935), and implements the algorithm presented in the paper.
+The code uses a slightly modified version of the FEM code YetAnotherFEcode (https://github.com/jain-shobhit/YetAnotherFEcode, https://zenodo.org/records/15257935), included as a submodule (clone with `git clone --recurse-submodules`), and implements the algorithm presented in the paper.
 
 ## Requirements and installation
 
@@ -40,14 +38,19 @@ If required, an error message will indicate this.
 - Mathematica is used to obtain analytical tensors describing the hydrodynamic drag force, as functions. The Mathematica code does not need to be re-run as the tensors are stored as Matlab functions in `src/Hydrodynamics/3D/TET4D4-tensors`.
 
 ## Code description
-To run the code, start by running `startup.m`. The examples presented in the paper are gathered in the folder `examples`, and in particular:
-- `A_FOM_PROM_comparison.m`: compares the FOM to the (P)ROMs (Section 6.1 of the paper).
-- `B_shape_optimisation.m`: optimizes the shape of the fish for multiple sets of search parameters (Section 6.2 of the paper).
-- `C_co_optimisation.m`: co-optimizes the shape and the actuation signal's amplitude (Section 6.3 of the paper)
 
-The algorithm and its components are implemented in the folder `src`, with the main file being `src/Optimization
-/optimise_shape_3D.m`.
+Run `startup.m` first. The examples of the paper are in `examples/`. The prefix gives the type of study and the second word the case study:
+- `A_*`: model comparisons (FOM, ROM, PROM, and measurements for the beam).
+- `B_*`: shape optimization, including the comparisons with ROM finite differences and Nelder–Mead.
+- `C_*`: co-optimization of the fish shape and actuation amplitude.
 
+| Case study | Section | Main scripts |
+|---|---|---|
+| Clamped soft beam | VI | `A_beam_FOM_PROM_real.m`, `A_beam_model_variants.m`, `B_beam_light_beam_linear.m`, `B_beam_light_beam_nonlinear.m`, `B_beam_finite_difference.m` |
+| Actuated soft finger | VII | `B_finger_force.m`, `B_finger_grid.m` |
+| Soft robotic fish | VIII | `A_fish_FOM_PROM_comparison.m`, `B_fish_shape_optimisation.m`, `B_fish_FD_ROM_comparison.m`, `C_fish_co_optimisation.m` |
+| ROB selection (fish) | App. C | `A_fish_appendix.m` |
 
+The `*_figures.m` and `*_numerical_values.m` scripts produce the figures and the values reported in the paper from the saved results in `examples/Results/`, without new simulations.
 
-
+The algorithm is implemented in `src/`, with the main file `src/Optimization/optimise_shape_3D.m` (fish) and its static counterparts `optimise_shape_beam_static.m` and `optimise_shape_finger_static.m`.
